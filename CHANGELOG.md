@@ -28,6 +28,10 @@ plain version.
 
 ## [Unreleased]
 
+### Changed
+
+- `README.md` now leads with this fork's installer, adds a screenshot gallery (`docs/screens/`, captured from the desktop emulator) and lists what this fork adds. Docs only; firmware and saves are unchanged.
+
 ## [1.0.1] - 2026-11-28
 
 ### Changed

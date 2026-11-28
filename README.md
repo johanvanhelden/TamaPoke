@@ -1,6 +1,6 @@
 # TamaPoke
 
-[![Flash in browser](https://img.shields.io/badge/flash-in%20browser-FF6B00?logo=googlechrome&logoColor=white)](https://shadowenemyx.github.io/TamaPoke/web/)
+[![Flash in browser](https://img.shields.io/badge/flash-in%20browser-FF6B00?logo=googlechrome&logoColor=white)](https://johanvanhelden.github.io/TamaPoke/)
 [![MakerWorld](https://img.shields.io/badge/MakerWorld-3D%20case-00AE42?logo=bambulab&logoColor=white)](https://makerworld.com/es/models/2937822-tamapoke-a-pokemon-pokeball-tamagotchi)
 ![Board](https://img.shields.io/badge/board-ESP32--S3%20round%20AMOLED-E7352C?logo=espressif&logoColor=white)
 ![Firmware](https://img.shields.io/badge/firmware-v1.0.1-4F93C4)
@@ -8,42 +8,34 @@
 ![Languages](https://img.shields.io/badge/languages-6-FFCB05)
 
 TamaPoke is a Pokémon-inspired virtual pet for the
-**Waveshare ESP32-S3-Touch-AMOLED-1.75**. This repository is
-johanvanhelden's personal fork of ShadowEnemyx's expanded fork (itself a fork of
-socquique's original project).
+**Waveshare ESP32-S3-Touch-AMOLED-1.75**: raise a pet on a round AMOLED screen,
+feed it, battle, catch, play minigames and send it on Adventures. All 386
+Pokémon of Generations 1–3 are included, in six languages.
 
-## This fork
+This project grew from [socquique/TamaPoke](https://github.com/socquique/TamaPoke)
+and [ShadowEnemyx/TamaPoke](https://github.com/ShadowEnemyx/TamaPoke); this
+repository is johanvanhelden's fork with its own firmware version (`1.0.1`, based
+on upstream firmware `1.36.2`), installer and desktop emulator. See
+[Credits and license](#credits-and-license).
 
-The `johan` branch is what runs on the author's board. See
-[CHANGELOG.md](CHANGELOG.md) for what differs from upstream, including any
-firmware changes. This fork adds:
-
-- **Installer from this fork:** <https://johanvanhelden.github.io/TamaPoke/>.
-  GitHub Actions publishes it from every push to `johan` (native tests, then the
-  public Gen‑3 release build). It serves this fork's firmware `1.0.1` (the fork has
-  its own version, based on upstream `1.36.2`). Builds are tagged
-  `<version>-johan-<shortsha>` and the commit is shown on the page. Install steps are the same as below.
-- **Desktop emulator:** `make emu` / `make emu-fast` runs the real firmware in an
-  SDL window with audio, see [tools/emu/README.md](tools/emu/README.md).
-- **Docs:** [CHANGELOG.md](CHANGELOG.md) lists what differs from upstream,
-  [FORKS.md](FORKS.md) compares the other forks, [AGENTS.md](AGENTS.md) holds the
-  project and branch rules. `make help` lists the available targets.
-
-The links below that point to `shadowenemyx.github.io` go to the upstream
-installer, which is a separate build.
+**Contents:** [Install](#install-the-current-public-version) ·
+[Gen 3 sprites](#gen-3) · [Screens](#screens) · [Highlights](#highlights) ·
+[Controls](#basic-controls) · [Hardware](#hardware) · [Developer builds](#developer-builds) ·
+[Tests](#tests) · [Credits](#credits-and-license)
 
 ## Install the current public version
 
-### [Open the ShadowEnemyx web installer](https://shadowenemyx.github.io/TamaPoke/web/) or [this fork's installer](https://johanvanhelden.github.io/TamaPoke/)
+### [Open the TamaPoke web installer](https://johanvanhelden.github.io/TamaPoke/)
 
-The ShadowEnemyx installer serves upstream firmware `1.36.2` and this fork's
-installer serves fork firmware `1.0.1` (based on upstream `1.36.2`), both with
-all 386 Pokémon from Generations 1–3. Use desktop **Chrome or Edge**:
+GitHub Actions publishes the installer from every push to `johan` (native tests,
+then the public Gen‑3 release build). It serves firmware `1.0.1` with all 386
+Pokémon from Generations 1–3. Builds are tagged `<version>-johan-<shortsha>` and
+the commit is shown on the page. Use desktop **Chrome or Edge**:
 
 1. Connect the Waveshare board by USB and install the firmware.
 2. When updating, leave **Erase device unchecked** to preserve the save. **Exception: the first
-   time you install fork `1.x` (coming from upstream or from fork `0.x`), check Erase device.**
-   Fork `1.0.0` does not load older saves (a board that still holds one starts a fresh pet by itself, but
+   time you install `1.x` (coming from upstream firmware or from fork `0.x`), check Erase device.**
+   Version `1.0.0` does not load older saves (a board that still holds one starts a fresh pet by itself, but
    erasing is the clean way). From `1.0.0` on, minor and patch updates keep the save; a save-breaking
    release needs a major version and the changelog says so under "Compatibility". Erasing only wipes the
    pet and settings on the board, not the sprites on the microSD.
@@ -53,15 +45,58 @@ No ZIP, Arduino project or manual `.bin` download is required.
 
 ## Gen 3
 
-Gen 3 is now public. The hosted installers use the tested, debug-free release
-build (upstream `1.36.2`, fork `1.0.1`). The local `dev.html` page remains available only for development and
-hardware diagnostics.
+The hosted installer uses the tested, debug-free release build. The local
+`dev.html` page remains available only for development and hardware diagnostics.
 
 > [!WARNING]
 > **A Gen‑3 installation always has two required steps.** Flashing firmware alone
 > is incomplete. The sprite button must then copy both `sprites.pak` (#1–251)
 > and `sprites-gen3-update.pak` (#252–386 plus the 386-entry thumbnail index) to
 > the microSD. There is intentionally no single `sprites-gen3-full.pak` file.
+
+## Screens
+
+Every image below is a real frame of this firmware, captured headlessly from the
+[desktop emulator](tools/emu/README.md) (a test build, so the About page shows a
+`-local` version). A few were set up with the emulator's debug commands (time of
+day, a few Pokédex entries) so the screens are not empty. These are emulator
+captures, not photos of a board. Sprites are PMD SpriteCollab art (see credits).
+
+### Starting out
+
+| Region | Starter |
+| :---: | :---: |
+| <img src="docs/screens/region.png" width="240" alt="Choose your region"> | <img src="docs/screens/starter.png" width="240" alt="Choose your starter"> |
+
+### Your pet
+
+| Day | Night | Profile card |
+| :---: | :---: | :---: |
+| <img src="docs/screens/main-day.png" width="240" alt="Main screen by day"> | <img src="docs/screens/main-night.png" width="240" alt="Main screen by night"> | <img src="docs/screens/profile.png" width="240" alt="Profile card"> |
+
+The scenery follows the real-time clock, with animated clouds, stars and per-biome motion.
+
+### Adventure
+
+| Hub | Trip | Away | Journal |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screens/adventure-hub.png" width="160" alt="Adventure hub"> | <img src="docs/screens/adventure-trip.png" width="160" alt="Trip page"> | <img src="docs/screens/adventure-away.png" width="160" alt="Pet away on an Adventure"> | <img src="docs/screens/adventure-journal.png" width="160" alt="Journal"> |
+
+### Battles, Pokédex and minigames
+
+| Wild battle | Pokédex | Minigame picker |
+| :---: | :---: | :---: |
+| <img src="docs/screens/battle.png" width="240" alt="Wild battle"> | <img src="docs/screens/pokedex.png" width="240" alt="Pokédex"> | <img src="docs/screens/minigame-picker.png" width="240" alt="Minigame picker"> |
+
+| Lanes minigame |
+| :---: |
+| <img src="docs/screens/minigame-lanes.png" width="240" alt="Lanes minigame"> |
+
+### Settings and guide
+
+| Volume | Language | About | Guide |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screens/settings-volume.png" width="180" alt="Volume settings"> | <img src="docs/screens/settings-language.png" width="180" alt="Language settings"> | <img src="docs/screens/settings-about.png" width="180" alt="About page"> | <img src="docs/screens/guide-main.png" width="180" alt="In-game guide"> |
 
 ## Highlights
 
@@ -70,22 +105,37 @@ hardware diagnostics.
 - six UI languages: English, German, Spanish, French, Italian and Portuguese
 - evolution with branching, day/night, bond and stat conditions
 - evolution care gate: strictly three of four needs above 40
-- persistent Pokédex/Box with raised and caught markers
+- persistent Pokédex/Box with raised and caught markers, filters for region, raised, caught and Shiny
 - wild battles, catching, training, nine minigames and daily goals
-- Adventure: a badge at the top left opens a hub with three destinations (coast, volcano,
-  forest) and trips of 15 / 30 / 60 minutes; the pet is visibly away (the destination's
-  scenery, exploring, emotes), comes back with a chest, and the finds fill a small
-  persistent item bag; Hoenn seals and optional walking goals (250 / 500 / 1,000 steps)
-  that earn one extra item
 - profile, personality, medals, collector ranks and cosmetic frames
 - RTC-based day/night and offline progression
-- synthetic species chirps (shaped by type, body size and evolution stage), mood
-  sounds and sound effects; no game audio or ROM samples
-- animated day/night scenery per biome and a pet that idles, hops and shows mood
-  emotes depending on how it feels
-- persistent step counter, daily step goals and trail rank (in the Adventure journal)
 - complete browser save backup/restore with an automatic safety backup
-- Pokédex filters for region, raised, caught and Shiny Pokémon
+
+### Added in this fork
+
+Details and compatibility notes per change are in [CHANGELOG.md](CHANGELOG.md).
+
+- **Adventure (phase 1):** a badge at the top left opens a hub with three destinations
+  (coast, volcano, forest) and trips of 15 / 30 / 60 minutes. The pet is visibly away
+  (the destination's scenery, exploring, emotes), comes back with a chest, and the finds fill a
+  small persistent item bag. Hoenn seals and optional walking goals (250 / 500 / 1,000 steps)
+  earn one extra item. Further Adventure phases are only planned (see [ROADMAP.md](ROADMAP.md)).
+- **Four new minigames:** Lanes, Fishing, Tilt balance and Rhythm tap, plus a paginated minigame picker.
+- **In-game guide:** 19 short pages in all six languages (Settings > About > Help).
+- **Livelier presentation:** synthetic species chirps shaped by type, body size and evolution stage,
+  mood sounds, animated day/night scenery per biome (including a graveyard biome), background
+  residents, and a pet that idles, hops and shows mood emotes.
+- **Settings:** separate pages for time, volume (master plus per-sound-group sliders), brightness
+  (with a power-save button), language and about.
+- **Shared pager and navigation:** one previous / X / next pager with page dots on every paged
+  screen, subtle swipe hints and closed navigation dead ends.
+- **Save format version:** the save carries a format version (see the install steps above for what
+  that means for the first `1.x` install).
+- **Tooling:** the GitHub Pages installer above, a desktop SDL emulator (`make emu`, `make emu-fast`,
+  see [tools/emu/README.md](tools/emu/README.md)), agent tooling and the docs
+  ([CHANGELOG.md](CHANGELOG.md), [FORKS.md](FORKS.md), [AGENTS.md](AGENTS.md); `make help` lists targets).
+
+All audio is synthetic: no game audio or ROM samples.
 
 ### Walking rewards
 
@@ -137,9 +187,9 @@ the separate `1.75C` is a different board.
 
 ## Developer builds
 
-Public release (upstream `1.36.2`, fork `1.0.1`) includes the Hoenn expedition
+The public release (firmware `1.0.1`, based on upstream `1.36.2`) includes the Hoenn expedition
 sites and the optional 250/500/1,000-step tour goals. The local debug build is
-`1.0.1-local` in this fork (`1.36.2-hoenn-walk-local` upstream); see [local test notes](HOENN_WALK_LOCAL.md).
+`1.0.1-local`; see [local test notes](HOENN_WALK_LOCAL.md).
 
 Board profile:
 
@@ -164,7 +214,7 @@ tracked upstream `1.36.2` artifacts and refuse to run (see `web/README.md`).
 Try the firmware on the desktop without flashing (SDL emulator, optional 60× time):
 
 ```bash
-make emu-fast
+make emu
 ```
 
 See [tools/emu/README.md](tools/emu/README.md).
@@ -255,9 +305,11 @@ This is a personal, non-commercial fan project and is not affiliated with or
 endorsed by Nintendo, Game Freak or The Pokémon Company.
 
 - Original project: [socquique/TamaPoke](https://github.com/socquique/TamaPoke)
-- Expanded fork and installer: [ShadowEnemyx/TamaPoke](https://github.com/ShadowEnemyx/TamaPoke)
+- Upstream (the expanded fork this repository is based on): [ShadowEnemyx/TamaPoke](https://github.com/ShadowEnemyx/TamaPoke)
 - Animated pixel art: [PMD SpriteCollab](https://github.com/PMDCollab/SpriteCollab), CC BY-NC 4.0
 - 3D Pokéball case/remix: [MakerWorld](https://makerworld.com/es/models/2937822-tamapoke-a-pokemon-pokeball-tamagotchi), CC BY-NC-SA
+- Desktop emulator: derived from DylanPDao/TamaPoke's `tools/emu` (MIT)
+- Screenshots in `docs/screens/`: frames of this firmware showing the PMD SpriteCollab art credited above
 - Source code: [MIT](LICENSE)
 
 See [CREDITS.md](CREDITS.md) for complete attribution.
