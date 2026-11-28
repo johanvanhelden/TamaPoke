@@ -9,9 +9,14 @@
 class Preferences {
 public:
   void begin(const char *, bool) {}
+  void end() {}
   void clear() {
     values.clear();
     blobs.clear();
+  }
+
+  bool remove(const char *key) {
+    return values.erase(key) + blobs.erase(key) > 0;
   }
 
   bool isKey(const char *key) const {

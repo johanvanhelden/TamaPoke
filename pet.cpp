@@ -5,7 +5,7 @@
 
 namespace {
 constexpr uint32_t BACKUP_MAGIC = 0x314B4254UL; // TBK1
-constexpr uint16_t BACKUP_VERSION = 2;
+constexpr uint16_t BACKUP_VERSION = 3;  // 1.0.0 layout; older backups are rejected
 struct __attribute__((packed)) PetBackup {
   uint32_t magic; uint16_t version, length; uint32_t checksum;
   uint8_t fullness, joy, energy, hygiene, poops, weight, geneAtk, geneDef, geneSpe, trAtk, trDef, trSpe;
@@ -25,10 +25,8 @@ uint32_t backupChecksum(const uint8_t *data, size_t length) { uint32_t v=2166136
 
 static void loadDexBitmap(Preferences &prefs, const char *key, uint8_t *dst, size_t dstLen) {
   memset(dst, 0, dstLen);
-  size_t stored = prefs.getBytesLength(key);
-  if (!stored) return;
-  size_t copyLen = stored < dstLen ? stored : dstLen;
-  prefs.getBytes(key, dst, copyLen);
+  if (prefs.getBytesLength(key) != dstLen) return;  // wrong size: ignore, never read out of bounds
+  prefs.getBytes(key, dst, dstLen);
 }
 
 static const uint32_t STEP_DAILY_GOALS[STEP_DAILY_GOAL_COUNT] = {
@@ -51,9 +49,17 @@ static ExpeditionItem stepRewardItemFor(uint8_t index) {
   }
 }
 
-void Pet::begin() {
+void Pet::begin(uint8_t expectedFormat) {
   prefs.begin("tamapoke", false);
   bool hadSave = prefs.getBool("init", false);
+  if (prefs.getUChar("savever", 0) != expectedFormat) {
+    // Missing or different save format: the stored data cannot be trusted. Clear the whole
+    // namespace (language, volume and brightness included) and start with a fresh egg.
+    if (hadSave) Serial.println("save format mismatch: starting fresh");
+    prefs.clear();
+    hadSave = false;
+    saveFormat = expectedFormat;
+  }
   saveLoadedFromNvs = hadSave;
   saveCreatedThisBoot = !hadSave;
   if (!hadSave) {
@@ -269,25 +275,12 @@ size_t Pet::exportBackup(uint8_t *out, size_t capacity) const {
 }
 
 bool Pet::importBackup(const uint8_t *data, size_t length) {
-  constexpr size_t oldSize = sizeof(PetBackup) - 4;
-  if (!data || (length != sizeof(PetBackup) && length != oldSize && length != oldSize - 2)) return false;
-  uint8_t raw[sizeof(PetBackup)] = {}; memcpy(raw, data, length);
-  uint32_t sum; memcpy(&sum, raw + 8, 4); memset(raw + 8, 0, 4);
-  uint16_t version, storedLength; memcpy(&version, raw + 4, 2); memcpy(&storedLength, raw + 6, 2);
-  if (storedLength != length || sum != backupChecksum(raw, length) ||
-      (version == 2 ? length != sizeof(PetBackup) : version != 1 || length == sizeof(PetBackup))) return false;
-  PetBackup b = {};
-  if (length == oldSize - 2) {
-    const size_t split = offsetof(PetBackup, expeditionSite);
-    memcpy(&b, raw, split);
-    memcpy(reinterpret_cast<uint8_t*>(&b) + split + 2, raw + split, length - split);
-    b.expeditionSite = EXP_SITE_NONE;
-  } else memcpy(&b, raw, length);
-  if (version == 1) { b.expeditionMinutes=0; b.expeditionSteps=0; b.expeditionBonusItem=EXP_ITEM_NONE; }
-  b.version=BACKUP_VERSION; b.length=sizeof(b); b.checksum=0;
-  sum=backupChecksum(reinterpret_cast<const uint8_t*>(&b),sizeof(b));
+  if (!data || length != sizeof(PetBackup)) return false;
+  PetBackup b = {}; memcpy(&b, data, sizeof(b));
+  uint32_t sum = b.checksum; b.checksum = 0;
+  if (b.magic!=BACKUP_MAGIC || b.version!=BACKUP_VERSION || b.length!=sizeof(b) || sum!=backupChecksum(reinterpret_cast<const uint8_t*>(&b),sizeof(b))) return false;
   if (b.expeditionMinutes && (!expeditionStepGoal(b.expeditionMinutes) || b.expeditionBonusItem >= EXP_ITEM_COUNT || b.expeditionSteps > expeditionStepGoal(b.expeditionMinutes))) return false;
-  if (b.magic!=BACKUP_MAGIC || b.version!=BACKUP_VERSION || b.length!=sizeof(b) || sum!=backupChecksum(reinterpret_cast<const uint8_t*>(&b),sizeof(b)) || b.speciesId < -1 || b.speciesId > DEX_COUNT || b.eggTarget < 1 || b.eggTarget > DEX_COUNT || (b.expeditionRewardItem != EXP_ITEM_NONE && b.expeditionRewardItem >= EXP_ITEM_COUNT) || (b.expeditionSite != EXP_SITE_NONE && b.expeditionSite >= EXPEDITION_SITE_COUNT)) return false;
+  if (b.speciesId < -1 || b.speciesId > DEX_COUNT || b.eggTarget < 1 || b.eggTarget > DEX_COUNT || (b.expeditionRewardItem != EXP_ITEM_NONE && b.expeditionRewardItem >= EXP_ITEM_COUNT) || (b.expeditionSite != EXP_SITE_NONE && b.expeditionSite >= EXPEDITION_SITE_COUNT)) return false;
   expeditionMinutes=b.expeditionMinutes; expeditionSteps=b.expeditionSteps; expeditionBonusItem=b.expeditionBonusItem;
   prefs.putBool("init", true);
   fullness=b.fullness;joy=b.joy;energy=b.energy;hygiene=b.hygiene;poops=b.poops;weight=b.weight;geneAtk=b.geneAtk;geneDef=b.geneDef;geneSpe=b.geneSpe;trAtk=b.trAtk;trDef=b.trDef;trSpe=b.trSpe;berryKnown=b.berryKnown;shiny=b.shiny;eggShiny=b.eggShiny;starterPick=b.starterPick;eggTaps=b.eggTaps;careMistakes=b.careMistakes;lastEnd=b.lastEnd;bond=b.bond;collectionFrame=b.collectionFrame;dailyGoalDone=b.dailyGoalDone;expeditionRewardItem=b.expeditionRewardItem;expeditionSite=b.expeditionSite;hoennSealMask=b.hoennSealMask & 7;stepDailyRewardMask=b.stepDailyRewardMask;stepMilestoneMask=b.stepMilestoneMask;pendingStepRewardMask=b.pendingStepRewardMask;shakeCountToday=b.shakeCountToday;walkJoyToday=b.walkJoyToday;walkJoyHour=b.walkJoyHour;walkBondToday=b.walkBondToday;evoDeclinedLv=b.evoDeclinedLv;
@@ -876,21 +869,6 @@ void Pet::evolveTo(int16_t target) {
   save();
 }
 
-void Pet::evolve() {
-  if (!canEvolveNow()) return;
-  int16_t next = -1;
-  for (uint8_t i = 0; i < evolutionOptionCount(); i++) {
-    int16_t candidate = evolutionOption(i);
-    if (candidate >= 1 && !isRegistered(candidate)) { next = candidate; break; }
-    if (next < 0) next = candidate;
-  }
-  if (next >= 1) evolveTo(next);
-}
-
-void Pet::feed() {
-  feedBerry(0);
-}
-
 void Pet::feedBerry(uint8_t color) {
   if (ceremony != CER_NONE) return;
   if (isEgg() || sleeping) return;
@@ -1004,6 +982,82 @@ uint8_t Pet::applyTypeResult(uint8_t score) {
   fullness = dropTo(fullness, 2, 5);
   if (score >= 5) heartUntil = millis() + HEART_MS;
   if (score > typeHi) typeHi = score;
+  addBond(1);
+  registerCare();
+  noteDailyGoal(DAILY_GOAL_PLAY, 1);
+  save();
+  return gain;
+}
+
+uint8_t Pet::applyLaneResult(uint8_t score) {
+  if (ceremony != CER_NONE || isEgg()) return 0;
+  uint8_t gain = score / 6;
+  if (gain > 12) gain = 12;
+  uint8_t v = trSpe + gain;
+  trSpe = v > 100 ? 100 : v;
+  joy = clamp100((int)joy + 4 + (score > 16 ? 20 : score));
+  energy = dropTo(energy, 8 + score / 4, 5);
+  fullness = dropTo(fullness, 4, 5);
+  int burn = (int)weight - score / 2;
+  weight = burn > 0 ? burn : 0;
+  if (score >= 8) heartUntil = millis() + HEART_MS;
+  if (score > laneHi) laneHi = score;
+  addBond(1);
+  registerCare();
+  noteDailyGoal(DAILY_GOAL_PLAY, 1);
+  save();
+  return gain;
+}
+
+uint8_t Pet::applyTiltResult(uint8_t score) {
+  if (ceremony != CER_NONE || isEgg()) return 0;
+  uint8_t gain = score / 2;
+  if (gain > 8) gain = 8;
+  uint8_t v = trAtk + gain;
+  trAtk = v > 100 ? 100 : v;
+  joy = clamp100((int)joy + 4 + (score > 10 ? 20 : score * 2));
+  energy = dropTo(energy, 6 + score / 2, 5);
+  fullness = dropTo(fullness, 3, 5);
+  int burn = (int)weight - score;
+  weight = burn > 0 ? burn : 0;
+  if (score >= 4) heartUntil = millis() + HEART_MS;
+  if (score > tiltHi) tiltHi = score;
+  addBond(1);
+  registerCare();
+  noteDailyGoal(DAILY_GOAL_PLAY, 1);
+  save();
+  return gain;
+}
+
+uint8_t Pet::applyRhythmResult(uint8_t score) {
+  if (ceremony != CER_NONE || isEgg()) return 0;
+  uint8_t gain = score / 16;
+  if (gain > 12) gain = 12;
+  uint8_t v = trSpe + gain;
+  trSpe = v > 100 ? 100 : v;
+  joy = clamp100((int)joy + 5 + (score > 80 ? 20 : score / 4));
+  energy = dropTo(energy, 5 + score / 20, 5);
+  fullness = dropTo(fullness, 3, 5);
+  if (score >= 40) heartUntil = millis() + HEART_MS;
+  if (score > rhythmHi) rhythmHi = score;
+  addBond(2);
+  registerCare();
+  noteDailyGoal(DAILY_GOAL_PLAY, 1);
+  save();
+  return gain;
+}
+
+uint8_t Pet::applyFishResult(uint8_t score) {
+  if (ceremony != CER_NONE || isEgg()) return 0;
+  uint8_t gain = score / 4;
+  if (gain > 6) gain = 6;
+  uint8_t v = trDef + gain;
+  trDef = v > 100 ? 100 : v;
+  joy = clamp100((int)joy + 4 + (score > 10 ? 14 : score));
+  fullness = clamp100((int)fullness + (score > 12 ? 24 : score * 2));
+  energy = dropTo(energy, 3, 8);
+  if (score >= 4) heartUntil = millis() + HEART_MS;
+  if (score > fishHi) fishHi = score;
   addBond(1);
   registerCare();
   noteDailyGoal(DAILY_GOAL_PLAY, 1);
@@ -1453,6 +1507,10 @@ bool Pet::startExpedition(uint8_t minutes, uint32_t nowEpoch, uint8_t luckRoll, 
   return true;
 }
 
+bool Pet::expeditionClaimBlocked() const {
+  return expeditionRewardItem >= EXP_ITEM_COUNT || !canReceiveExpeditionItem((ExpeditionItem)expeditionRewardItem);
+}
+
 ExpeditionItem Pet::claimExpedition(uint32_t nowEpoch) {
   if (!expeditionReady(nowEpoch) || expeditionRewardItem >= EXP_ITEM_COUNT ||
       !canReceiveExpeditionItem((ExpeditionItem)expeditionRewardItem)) return EXP_ITEM_NONE;
@@ -1548,9 +1606,19 @@ PetMood Pet::mood() const {
   return MOOD_HAPPY;
 }
 
+PetVoice Pet::voiceCue() const {
+  if (isEgg() || sleeping || ceremony != CER_NONE) return VOICE_NONE;
+  if (fullness < 30) return VOICE_HUNGRY;
+  if (energy < 25) return VOICE_SLEEPY;
+  if (joy < 30 || hygiene < 25) return VOICE_SAD;
+  if (joy >= 80 && lowestStat() >= 50) return VOICE_HAPPY;
+  return VOICE_NONE;
+}
+
 void Pet::save() {
   ticksSinceSave = 0;
   pendingSave = false;
+  prefs.putUChar("savever", saveFormat);
   prefs.putUChar("full", fullness);
   prefs.putUChar("joy", joy);
   prefs.putUChar("ene", energy);
@@ -1594,16 +1662,17 @@ void Pet::save() {
   prefs.putUShort("mhi", memoHi);
   prefs.putUShort("clhi", cleanHi);
   prefs.putUShort("tyhi", typeHi);
+  prefs.putUShort("lnhi", laneHi);
+  prefs.putUShort("fshi", fishHi);
+  prefs.putUShort("tlhi", tiltHi);
+  prefs.putUShort("rthi", rhythmHi);
   prefs.putUShort("bwin", battleWins);
   prefs.putUShort("bloss", battleLosses);
   prefs.putUShort("bstk", battleStreak);
   prefs.putUShort("bbstk", bestBattleStreak);
   prefs.putUChar("cfrm", collectionFrame);
   prefs.putUInt("pimin", lastPetInteractMinute);
-  // dxrew was an 8-bit mask in releases through v1.35.3. Keep its low byte
-  // for downgrade compatibility and store the complete mask separately.
-  prefs.putUChar("dxrew", (uint8_t)(dexRewardMask & 0xFF));
-  prefs.putUShort("dxrw2", dexRewardMask);
+  prefs.putUShort("dxrw", dexRewardMask);
   prefs.putUInt("dgday", dailyGoalDay);
   prefs.putBytes("dgtype", dailyGoalType, sizeof(dailyGoalType));
   prefs.putBytes("dgprog", dailyGoalProgress, sizeof(dailyGoalProgress));
@@ -1645,11 +1714,6 @@ void Pet::load() {
   geneAtk = prefs.getUChar("gatk", 0);
   geneDef = prefs.getUChar("gdef", 0);
   geneSpe = prefs.getUChar("gspe", 0);
-  if (geneAtk == 0) {  // mascota anterior a los genes: tirada unica ahora
-    geneAtk = 90 + random(21);
-    geneDef = 90 + random(21);
-    geneSpe = 90 + random(21);
-  }
   trAtk = prefs.getUChar("tatk", 0);
   trDef = prefs.getUChar("tdef", 0);
   trSpe = prefs.getUChar("tspe", 0);
@@ -1659,17 +1723,8 @@ void Pet::load() {
   starterPick = prefs.getBool("stpk", false);
   loadDexBitmap(prefs, "dexsh", dexShinyReg, sizeof(dexShinyReg));
   ageMinutes = prefs.getUInt("age", 0);
-  if (prefs.isKey("dexn")) {
-    speciesId = prefs.getShort("dexn", -1);
-    eggTarget = prefs.getShort("eggT2", 4);
-  } else {
-    // migracion desde la version con indices de flash (0-8)
-    static const uint8_t OLD2DEX[9] = { 4, 5, 6, 1, 2, 3, 7, 8, 9 };
-    int8_t old = prefs.getChar("spec", -1);
-    speciesId = (old >= 0 && old < 9) ? OLD2DEX[old] : -1;
-    int8_t oldT = prefs.getChar("eggT", 0);
-    eggTarget = (oldT >= 0 && oldT < 9) ? OLD2DEX[oldT] : 4;
-  }
+  speciesId = prefs.getShort("dexn", -1);
+  eggTarget = prefs.getShort("eggT2", 4);
   eggTaps = prefs.getUChar("crack", 0);
   careMistakes = prefs.getUChar("mist", 0);
   sleeping = prefs.getBool("sleep", false);
@@ -1690,6 +1745,10 @@ void Pet::load() {
   memoHi = prefs.getUShort("mhi", 0);
   cleanHi = prefs.getUShort("clhi", 0);
   typeHi = prefs.getUShort("tyhi", 0);
+  laneHi = prefs.getUShort("lnhi", 0);
+  fishHi = prefs.getUShort("fshi", 0);
+  tiltHi = prefs.getUShort("tlhi", 0);
+  rhythmHi = prefs.getUShort("rthi", 0);
   battleWins = prefs.getUShort("bwin", 0);
   battleLosses = prefs.getUShort("bloss", 0);
   battleStreak = prefs.getUShort("bstk", 0);
@@ -1697,9 +1756,7 @@ void Pet::load() {
   collectionFrame = prefs.getUChar("cfrm", 0);
   if (collectionFrame >= unlockedCollectionFrameCount()) collectionFrame = 0;
   lastPetInteractMinute = prefs.getUInt("pimin", 0);
-  dexRewardMask = prefs.isKey("dxrw2")
-                    ? prefs.getUShort("dxrw2", 0)
-                    : (uint16_t)prefs.getUChar("dxrew", 0);
+  dexRewardMask = prefs.getUShort("dxrw", 0);
   dailyGoalDay = prefs.getUInt("dgday", 0);
   size_t gotTypes = prefs.getBytes("dgtype", dailyGoalType, sizeof(dailyGoalType));
   size_t gotProg = prefs.getBytes("dgprog", dailyGoalProgress, sizeof(dailyGoalProgress));
@@ -1748,8 +1805,6 @@ void Pet::load() {
     expeditionSite = EXP_SITE_NONE;
   }
   prefs.getString("nick", nick, sizeof(nick));
-  // siembra: la mascota actual cuenta como criada (guardados antiguos)
-  if (speciesId >= 1) registerSpecies(speciesId);
   ceremony = CER_NONE;
   ceremonyUntil = 0;
   if (!isEgg() && pendingCeremony >= CER_FAREWELL && pendingCeremony <= CER_RELEASE) {

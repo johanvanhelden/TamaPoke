@@ -43,21 +43,21 @@ enum Sfx : uint8_t {
   SFX_EXPEDITION_FOUND,
   SFX_EXPEDITION_CLAIM,
   SFX_ITEM_USE,
+  SFX_PET_HAPPY,   // mood sound: happy
+  SFX_PET_HUNGRY,  // mood sound: hungry
+  SFX_PET_YAWN,    // mood sound: yawn when falling asleep / tired
+  SFX_PET_SAD,     // mood sound: sad / lonely
+  SFX_PET_PURR,    // mood sound: content after feeding / bathing
   SFX_COUNT
-};
-
-enum SoundMode : uint8_t {
-  SOUND_OFF = 0,
-  SOUND_LOW,
-  SOUND_MED,
-  SOUND_FULL,
 };
 
 void audioBegin();          // init ES8311 + I2S + amplificador + tarea de audio
 void sfxPlay(uint8_t id);   // encola un efecto (no bloquea el loop)
-void audioSetEnabled(bool on);
-bool audioEnabled();
-void audioSetMode(uint8_t mode);
-uint8_t audioMode();
+void audioSetVolume(uint8_t pct);  // loudness 0..100, RAM only (drag-friendly)
+uint8_t audioVolume();
+void audioSaveVolume();         // persists master + category loudness (NVS "vol", "vol_pet", "vol_ui", "vol_game", "vol_evt")
+void audioSetCategoryVolume(uint8_t cat, uint8_t pct);  // cat = VOLCAT_* (settings_ui.h), RAM only
+uint8_t audioCategoryVolume(uint8_t cat);
+void sfxPlayTest(uint8_t id, bool masterOnly = false);  // settings test beep: ignores the category loudness gate when masterOnly is set; masterOnly also ignores the category loudness
 bool audioBusy();
 void speciesChirpPlay(int16_t dex, bool force = false);  // eigener, synthetisierter Spezies-Chirp

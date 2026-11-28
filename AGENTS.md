@@ -6,17 +6,20 @@ This is a living document. If something here is wrong or stale, fix it rather th
 
 Maintenance rule: when firmware behavior or the save format changes, say so in the `CHANGELOG.md` entry (one user-facing line, including any effect on compatibility with upstream saves) and update `README.md` if it describes that behavior. Never state in the docs that the firmware is identical to upstream.
 
+Guide rule: every change that adds, removes or changes user-visible behavior (a feature, minigame, gesture, setting or screen) also updates the in-game guide: edit or add a row in `HELP_TOPICS` in `help_guide.h` (its header comment says how) and the six language strings in `i18n.cpp`, in addition to the `CHANGELOG.md` and `README.md` rule above.
+
 ## Where instructions live
 
 - This file: what applies to every task.
 - `.github/instructions/*.instructions.md`: conventions per path, loaded automatically for matching files.
 - `.github/skills/`: `emulator`, `firmware-development`, `web-installer`. Activate the matching skill when you work in that domain.
 - `.github/copilot-instructions.md`: language and review focus.
+- `ROADMAP.md`: planned and parked work with the reasoning; update it when a plan changes or ships.
 - `AI_HANDOFF.md` (German, long) holds the version chronicle and architecture notes; read it only when you need history. `progress.md` and `HOENN_WALK_LOCAL.md` are public-facing status notes. `CHANGELOG.md` lists what this fork changes versus upstream.
 
 ## Command execution
 
-Everything runs on the host (WSL2, Ubuntu); there is no Docker. Use the `make` targets below (`make help` lists them).
+Everything runs on the host (WSL2, Ubuntu); there is no Docker. Use the `make` targets below (`make help` lists them). `arduino-cli` for real builds is a one-time manual setup: see "One-time setup (arduino-cli)" in the `firmware-development` skill.
 
 | Task | Command (from the repository root) |
 | --- | --- |
@@ -26,6 +29,8 @@ Everything runs on the host (WSL2, Ubuntu); there is no Docker. Use the `make` t
 | Fast checks without toolchain | `make validate` |
 | Build + run the desktop emulator | `make emu` (`make emu-fast` = 60× time) |
 | Headless emulator screenshot | `make emu-shot TAPS="233,145" MS=2000` |
+| Build the GitHub Pages site into `_site` and serve it for flashing (needs Arduino CLI) | `make build` then `make server` (`PORT=`; a dirty tree gives a `-dirty` tag) |
+| Debug firmware (`TAMAPOKE_LOCAL_TEST`) and `web/dev.html` | `make build-dev` then `make server-dev` (`SPRITES=1` also repacks sprites) |
 | Validate the Pages build and the local installer build (needs Arduino CLI) | `make web-check` |
 | Validate the GitHub Pages site build (needs Arduino CLI) | `make pages-check` |
 
@@ -41,7 +46,7 @@ Everything runs on the host (WSL2, Ubuntu); there is no Docker. Use the `make` t
 ## Conventions
 
 - Follow the conventions of sibling files. The firmware is plain C++ in a few large files; do not introduce frameworks or new base folders without approval.
-- Firmware UI text stays ASCII (the bitmap font has no accents or umlauts). Code, identifiers, comments and docs are US English; `AI_HANDOFF.md` is the only German document.
+- Firmware UI text stays ASCII (the bitmap font has no accents or umlauts). English is the primary UI language: write and review the English text and layout carefully. The other five languages are best effort: every new string still needs an entry in every language table (the tests check this), with a short natural translation, but do not spend time on layout reviews, screenshots or polish for them; keep the strings short enough to fit and fix a language only when the owner reports a problem. Code, identifiers, comments and docs are US English; `AI_HANDOFF.md` is the only German document. Existing source files still contain Spanish and German comments inherited from upstream and the forks: ALL NEW code and comments are written in US English, even inside such a file (style matching applies to code layout, never to the language). Do not mass-translate old comments (it bloats upstream merges); translate a comment only when you edit that line anyway.
 - Do not write comments that restate the code.
 - Do not endanger the save (ESP32 NVS). New logic needs native tests before UI or hardware work; avoid save-format migrations unless they are the task.
 - Audio stays synthetic: no original Pokémon cries, ROM samples or other copyrighted audio.
@@ -60,8 +65,8 @@ Everything runs on the host (WSL2, Ubuntu); there is no Docker. Use the `make` t
 
 ## Versioning
 
-- `FW_VERSION` in `TamaPoke.ino` is the fork's own SemVer (`MAJOR.MINOR.PATCH`, `-local` suffix in the `TAMAPOKE_LOCAL_TEST` profile). It started at `0.1.0` and stays `0.x` while the fork evolves. `FW_BASE_UPSTREAM` records the upstream firmware version the fork is based on (currently `1.36.2`).
-- Bump `MAJOR` when saves are no longer compatible with upstream saves (or for another breaking change), `MINOR` for new gameplay or features, `PATCH` for fixes and small tweaks.
+- `FW_VERSION` in `TamaPoke.ino` is the fork's own SemVer (`MAJOR.MINOR.PATCH`, `-local` suffix in the `TAMAPOKE_LOCAL_TEST` profile). It started at `0.1.0`; `1.0.0` is the first version that does not load older saves. `FW_BASE_UPSTREAM` records the upstream firmware version the fork is based on (currently `1.36.2`).
+- Bump `MAJOR` when saves are no longer compatible with upstream saves (or for another breaking change), `MINOR` for new gameplay or features, `PATCH` for fixes and small tweaks. From `1.0.0` on every `MINOR` and `PATCH` keeps saves compatible: NVS changes are additive (new keys with safe defaults) and `Pet::SAVE_FORMAT` (the `savever` key) is bumped only together with a `MAJOR` bump. A save with a missing or different `savever` is cleared and a fresh pet starts. A `MAJOR` bump that breaks saves is announced under "Compatibility" in the `CHANGELOG.md` entry, and the README keeps the note that the first install of that version needs Erase device on.
 - Bump only for firmware changes (anything compiled into the binary), once per feature or fix merged on `johan`, in the same commit as its `CHANGELOG.md` entry. Tooling-, docs- and CI-only changes do not bump.
 - Per bump touch: `FW_VERSION` (both profiles, keep the `-local` one in step) in `TamaPoke.ino`, `web/manifest-local.json` (version and part paths) and `web/dev.html` (`?v=` and label) for the local installer, a new dated `CHANGELOG.md` section (move the Unreleased entries into it), and `README.md` if it names the version. Nothing else: the Pages build and the emulator read the source. `make test` fails when the format is wrong.
 - Upstream merge: update `FW_BASE_UPSTREAM`, bump `MINOR` or `PATCH` by the size of the change, and add the changelog line "Merged upstream X".

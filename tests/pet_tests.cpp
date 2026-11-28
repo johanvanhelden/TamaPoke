@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstdlib>
 #include <iostream>
 #include <string>
@@ -82,7 +83,7 @@ static void testEvolutionRequiresLevelAndHealthyStats() {
   EXPECT_TRUE(pet.canEvolveNow());
   EXPECT_TRUE(pet.wantEvolveButton());
 
-  pet.evolve();
+  pet.evolveTo(pet.evolutionOption(0));
   EXPECT_EQ(pet.prevSpeciesId, 4);
   EXPECT_EQ(pet.speciesId, 5);
   EXPECT_TRUE(pet.isRegistered(5));
@@ -237,6 +238,56 @@ static void testTypeRewardTrainsAttackAndRecord() {
   EXPECT_EQ(pet.typeHi, 12);
   EXPECT_TRUE(pet.energy >= 8);
   EXPECT_TRUE(pet.fullness >= 5);
+}
+
+static void testLaneRewardTrainsSpeedAndRecord() {
+  Pet pet = hatchedPet(4);
+  pet.trSpe = 99;
+  pet.laneHi = 4;
+
+  uint8_t gain = pet.applyLaneResult(18);
+
+  EXPECT_EQ(gain, 3);
+  EXPECT_EQ(pet.trSpe, 100);
+  EXPECT_EQ(pet.laneHi, 18);
+}
+
+static void testFishRewardFeedsAndTrainsDefense() {
+  Pet pet = hatchedPet(4);
+  pet.fullness = 50;
+  pet.trDef = 10;
+  pet.fishHi = 2;
+
+  uint8_t gain = pet.applyFishResult(9);
+
+  EXPECT_EQ(gain, 2);
+  EXPECT_EQ(pet.trDef, 12);
+  EXPECT_EQ(pet.fullness, 68);
+  EXPECT_EQ(pet.fishHi, 9);
+}
+
+static void testTiltRewardTrainsAttackAndRecord() {
+  Pet pet = hatchedPet(4);
+  pet.trAtk = 97;
+  pet.tiltHi = 3;
+
+  uint8_t gain = pet.applyTiltResult(9);
+
+  EXPECT_EQ(gain, 4);
+  EXPECT_EQ(pet.trAtk, 100);
+  EXPECT_EQ(pet.tiltHi, 9);
+}
+
+static void testRhythmRewardTrainsSpeedAndRecord() {
+  Pet pet = hatchedPet(4);
+  pet.trSpe = 10;
+  pet.rhythmHi = 20;
+
+  uint8_t gain = pet.applyRhythmResult(100);
+
+  EXPECT_EQ(gain, 6);
+  EXPECT_EQ(pet.trSpe, 16);
+  EXPECT_EQ(pet.rhythmHi, 100);
 }
 
 static void testPetEventsRewardAndClamp() {
@@ -432,26 +483,101 @@ static void testCollectionRanksAndFrameSelection() {
   EXPECT_EQ(pet.knownDexCount(), 25);
 }
 
+static int chirpMeanPitch(int16_t dex) {
+  SpeciesChirpProfile p{};
+  speciesChirpProfile(dex, &p);
+  int sum = 0, n = 0;
+  for (uint8_t i = 0; i < p.count; i++) {
+    if (p.notes[i].wave == CHIRP_NOISE) continue;
+    sum += p.notes[i].frequency;
+    n++;
+  }
+  return sum / n;
+}
+
+static uint32_t chirpSignature(int16_t dex) {
+  SpeciesChirpProfile p{};
+  speciesChirpProfile(dex, &p);
+  uint32_t h = p.count;
+  for (uint8_t i = 0; i < p.count; i++) {
+    const SpeciesChirpNote &n = p.notes[i];
+    h = h * 31u + n.frequency;
+    h = h * 31u + (uint16_t)n.slide;
+    h = h * 31u + n.durationMs;
+    h = h * 31u + n.wave;
+    h = h * 31u + n.vibratoDepth;
+  }
+  return h;
+}
+
 static void testSpeciesChirpProfilesAreValidAndIndividual() {
-  uint16_t previousSignature = 0;
+  std::vector<uint32_t> signatures;
   for (int16_t dex = 1; dex <= DEX_COUNT; dex++) {
     SpeciesChirpProfile profile{};
     EXPECT_TRUE(speciesChirpProfile(dex, &profile));
-    EXPECT_EQ(profile.count, 4);
+    EXPECT_TRUE(profile.count >= 3 && profile.count <= SPECIES_CHIRP_MAX_NOTES);
+    int totalMs = 0;
     for (uint8_t i = 0; i < profile.count; i++) {
-      EXPECT_TRUE(profile.notes[i].frequency >= 140 && profile.notes[i].frequency <= 2600);
-      EXPECT_TRUE(profile.notes[i].durationMs >= 50 && profile.notes[i].durationMs <= 110);
-      EXPECT_TRUE(profile.notes[i].volume >= 70 && profile.notes[i].volume <= 100);
-      EXPECT_TRUE(profile.notes[i].wave <= CHIRP_SOFT);
+      const SpeciesChirpNote &n = profile.notes[i];
+      int end = n.frequency + n.slide;
+      EXPECT_TRUE(n.frequency >= 140 && n.frequency <= 2600);
+      EXPECT_TRUE(end >= 140 && end <= 2600);
+      EXPECT_TRUE(n.frequency - n.vibratoDepth >= 140 && end - n.vibratoDepth >= 140);
+      EXPECT_TRUE(n.frequency + n.vibratoDepth <= 2600 && end + n.vibratoDepth <= 2600);
+      EXPECT_TRUE(n.vibratoDepth == 0 || n.vibratoRate > 0);
+      EXPECT_TRUE(n.durationMs >= 28 && n.durationMs <= 220);
+      EXPECT_TRUE(n.volume >= 55 && n.volume <= 100);
+      EXPECT_TRUE(n.wave <= CHIRP_NOISE);
+      totalMs += n.durationMs;
     }
-    uint16_t signature = profile.notes[2].frequency;
-    EXPECT_TRUE(dex == 1 || signature != previousSignature);
-    previousSignature = signature;
+    EXPECT_TRUE(totalMs <= 700);
+    EXPECT_EQ(chirpSignature(dex), chirpSignature(dex));
+    signatures.push_back(chirpSignature(dex));
   }
+  std::sort(signatures.begin(), signatures.end());
+  size_t distinct = std::unique(signatures.begin(), signatures.end()) - signatures.begin();
+  EXPECT_TRUE(distinct >= 370);
   SpeciesChirpProfile invalid{};
   EXPECT_TRUE(!speciesChirpProfile(0, &invalid));
   EXPECT_TRUE(!speciesChirpProfile(DEX_COUNT + 1, &invalid));
   EXPECT_TRUE(!speciesChirpProfile(25, nullptr));
+}
+
+static void testSpeciesChirpReflectsTypeSizeAndStage() {
+  // Normal type: Snorlax (heavy) sounds lower than Rattata (light).
+  EXPECT_TRUE(chirpMeanPitch(143) < chirpMeanPitch(19));
+
+  SpeciesChirpProfile electric{}, rock{}, water{};
+  speciesChirpProfile(25, &electric);   // Pikachu: vibrato
+  speciesChirpProfile(74, &rock);       // Geodude: noise burst
+  speciesChirpProfile(7, &water);       // Squirtle: falling glides
+  EXPECT_TRUE(electric.notes[0].vibratoDepth > 0);
+  EXPECT_EQ(rock.notes[0].wave, CHIRP_NOISE);
+  EXPECT_TRUE(water.notes[0].slide < 0);
+
+  // Evolution stages: longer phrase.
+  SpeciesChirpProfile basic{}, finalForm{};
+  speciesChirpProfile(4, &basic);       // Charmander
+  speciesChirpProfile(6, &finalForm);   // Charizard
+  EXPECT_TRUE(finalForm.count > basic.count);
+}
+
+static void testPetVoiceCueFollowsState() {
+  Pet pet = hatchedPet(25);
+  pet.fullness = pet.joy = pet.energy = pet.hygiene = 100;
+  EXPECT_EQ(pet.voiceCue(), VOICE_HAPPY);
+  pet.joy = 60;
+  EXPECT_EQ(pet.voiceCue(), VOICE_NONE);
+  pet.hygiene = 10;
+  EXPECT_EQ(pet.voiceCue(), VOICE_SAD);
+  pet.energy = 10;
+  EXPECT_EQ(pet.voiceCue(), VOICE_SLEEPY);
+  pet.fullness = 10;
+  EXPECT_EQ(pet.voiceCue(), VOICE_HUNGRY);
+  pet.sleeping = true;
+  EXPECT_EQ(pet.voiceCue(), VOICE_NONE);
+  Pet egg;
+  EXPECT_EQ(egg.voiceCue(), VOICE_NONE);
 }
 
 static void testPetInteractionCooldownAndPersonalityBonus() {
@@ -674,6 +800,21 @@ static void testExpeditionStartAndClaim() {
   EXPECT_EQ(pet.itemCounts[EXP_ITEM_CARE], 1);
   EXPECT_EQ(pet.expeditionEndEpoch, 0u);
   EXPECT_EQ(pet.expeditionRewardItem, EXP_ITEM_NONE);
+}
+
+static void testClaimIsBlockedWhileTheBagCannotTakeTheFind() {
+  Pet pet = hatchedPet(4);
+  pet.energy = 100;
+  EXPECT_TRUE(pet.startExpedition(15, 1000, 99, 2));  // care kit
+  EXPECT_EQ(pet.expeditionRewardItem, EXP_ITEM_CARE);
+  EXPECT_TRUE(!pet.expeditionClaimBlocked());
+  pet.itemCounts[EXP_ITEM_CARE] = EXP_ITEM_MAX;  // filled up by step rewards during the trip
+  EXPECT_TRUE(pet.expeditionClaimBlocked());
+  EXPECT_EQ(pet.claimExpedition(1900), EXP_ITEM_NONE);
+  EXPECT_EQ(pet.expeditionEndEpoch, 1900u);  // nothing was consumed: the trip waits
+  EXPECT_TRUE(pet.useExpeditionItem(EXP_ITEM_CARE));
+  EXPECT_TRUE(!pet.expeditionClaimBlocked());
+  EXPECT_EQ(pet.claimExpedition(1900), EXP_ITEM_CARE);
 }
 
 static void testHoennExpeditionSitesSealsAndMedal() {
@@ -1177,27 +1318,25 @@ static void testExpeditionWalkingBonus() {
   p.trAtk=p.trDef=p.trSpe=100;p.energy=90;
   EXPECT_TRUE(p.claimExpedition(p.expeditionEndEpoch)!=EXP_ITEM_NONE); EXPECT_EQ(p.energy,100);
 
-  // Public 1.36.1 snapshot had no Hoenn fields and no appended walking fields.
   uint8_t bytes[Pet::BACKUP_MAX_BYTES];size_t n=p.exportBackup(bytes,sizeof(bytes));
-  std::vector<uint8_t> legacy(bytes,bytes+n-4);
-  legacy.erase(legacy.begin()+35,legacy.begin()+37);
-  legacy[4]=1;legacy[5]=0;legacy[6]=legacy.size()&255;legacy[7]=legacy.size()>>8;
-  memset(legacy.data()+8,0,4);uint32_t hash=2166136261UL;
-  for(uint8_t b:legacy)hash=(hash^b)*16777619UL;
-  memcpy(legacy.data()+8,&hash,4);Pet old;
-  EXPECT_TRUE(old.importBackup(legacy.data(),legacy.size()));EXPECT_EQ(old.expeditionMinutes,0);
-  legacy.back()^=1;EXPECT_TRUE(!old.importBackup(legacy.data(),legacy.size()));
+  Pet old;
   Pet late=hatchedPet(252);late.energy=100;
   EXPECT_TRUE(late.startExpedition(15,1000,99,3,EXP_SITE_COAST,99));
   late.applyWalk(500,1900);EXPECT_EQ(late.expeditionSteps,0);
   late.applyWalk(250,1899);late.itemCounts[EXP_ITEM_ENERGY]=EXP_ITEM_MAX;late.energy=95;
   EXPECT_TRUE(late.claimExpedition(1900)!=EXP_ITEM_NONE);EXPECT_EQ(late.energy,100);
-  // A newer/unknown backup version is rejected even with a correct checksum.
-  n=p.exportBackup(bytes,sizeof(bytes)); bytes[4]=3; bytes[5]=0;
-  memset(bytes+8,0,4); hash=2166136261UL;
-  for(size_t i=0;i<n;++i) hash=(hash^bytes[i])*16777619UL;
-  memcpy(bytes+8,&hash,4);
-  EXPECT_TRUE(!old.importBackup(bytes,n));
+  // Only the current backup version is accepted, even with a correct checksum.
+  auto withVersion=[&](uint16_t version){
+    n=p.exportBackup(bytes,sizeof(bytes)); bytes[4]=version&255; bytes[5]=version>>8;
+    memset(bytes+8,0,4); uint32_t hash=2166136261UL;
+    for(size_t i=0;i<n;++i) hash=(hash^bytes[i])*16777619UL;
+    memcpy(bytes+8,&hash,4);
+  };
+  withVersion(2); EXPECT_TRUE(!old.importBackup(bytes,n));  // the previous (0.x) layout
+  withVersion(1); EXPECT_TRUE(!old.importBackup(bytes,n));
+  withVersion(4); EXPECT_TRUE(!old.importBackup(bytes,n));
+  withVersion(3); EXPECT_TRUE(old.importBackup(bytes,n));    // the current version round-trips
+  n=p.exportBackup(bytes,sizeof(bytes)); EXPECT_TRUE(!old.importBackup(bytes,n-4));  // wrong length
   Pet blocked=hatchedPet(252); blocked.energy=100;
   EXPECT_TRUE(blocked.startExpedition(15,1000,99,3,EXP_SITE_COAST,99));
   blocked.applyWalk(250,1100);
@@ -1209,8 +1348,68 @@ static void testExpeditionWalkingBonus() {
   EXPECT_EQ(blocked.claimExpedition(1900),EXP_ITEM_NONE);
 }
 
+// ---- save format gate ----
+
+// A hatched pet whose save is on "flash" the way a previous boot left it.
+static Pet savedPet() {
+  Pet p = hatchedPet(252);
+  p.dbgPrefs().putBool("init", true);
+  p.dbgSave();
+  return p;
+}
+
+static void testSaveFormatMatchingKeyLoadsNormally() {
+  Pet p = savedPet();
+  p.joy = 33;
+  p.dbgSave();
+  EXPECT_EQ(p.dbgPrefs().getUChar("savever", 0), Pet::SAVE_FORMAT);
+  p.joy = 0;
+  p.begin();
+  EXPECT_TRUE(p.saveLoadedFromNvs && !p.saveCreatedThisBoot);
+  EXPECT_EQ(p.joy, 33);
+  EXPECT_EQ(p.speciesId, 252);
+}
+
+static void testSaveFormatMismatchStartsFresh() {
+  Pet p = savedPet();
+  p.dbgPrefs().putUChar("zz_marker", 7);   // any stored key must be gone afterwards
+  p.begin(Pet::SAVE_FORMAT + 1);           // the stored format differs from the expected one
+  EXPECT_TRUE(!p.saveLoadedFromNvs && p.saveCreatedThisBoot);
+  EXPECT_TRUE(!p.dbgPrefs().isKey("zz_marker"));
+  EXPECT_TRUE(p.isEgg());
+  EXPECT_EQ(p.dbgPrefs().getUChar("savever", 0), Pet::SAVE_FORMAT + 1);  // the fresh save carries the new format
+  p.begin(Pet::SAVE_FORMAT + 1);           // and now loads normally
+  EXPECT_TRUE(p.saveLoadedFromNvs);
+}
+
+static void testSaveFormatMissingKeyStartsFresh() {
+  Pet p = savedPet();
+  p.dbgPrefs().remove("savever");          // a save from before the version key existed
+  p.dbgPrefs().putUChar("zz_marker", 7);
+  p.begin();
+  EXPECT_TRUE(!p.saveLoadedFromNvs && p.saveCreatedThisBoot);
+  EXPECT_TRUE(!p.dbgPrefs().isKey("zz_marker"));
+  EXPECT_TRUE(p.isEgg());
+  EXPECT_EQ(p.dbgPrefs().getUChar("savever", 0), Pet::SAVE_FORMAT);
+}
+
+static void testWrongSizedDexBitmapIsIgnored() {
+  Pet p = savedPet();
+  p.registerCaught(25);
+  p.dbgSave();
+  uint8_t shortBlob[3] = { 0xFF, 0xFF, 0xFF };
+  p.dbgPrefs().putBytes("dexcgt", shortBlob, sizeof(shortBlob));
+  p.begin();
+  EXPECT_TRUE(!p.isCaught(1) && !p.isCaught(25));
+}
+
 int main() {
+  testSaveFormatMatchingKeyLoadsNormally();
+  testSaveFormatMismatchStartsFresh();
+  testSaveFormatMissingKeyStartsFresh();
+  testWrongSizedDexBitmapIsIgnored();
   testExpeditionWalkingBonus();
+  testClaimIsBlockedWhileTheBagCannotTakeTheFind();
   testEggHatchesChosenStarter();
   testBattleStatsUseBaseGenesLevelAndTraining();
   testEvolutionRequiresLevelAndHealthyStats();
@@ -1222,6 +1421,10 @@ int main() {
   testMemoRewardTrainsDefenseAndRecord();
   testCleanRewardImprovesHygieneAndRecord();
   testTypeRewardTrainsAttackAndRecord();
+  testLaneRewardTrainsSpeedAndRecord();
+  testFishRewardFeedsAndTrainsDefense();
+  testTiltRewardTrainsAttackAndRecord();
+  testRhythmRewardTrainsSpeedAndRecord();
   testPetEventsRewardAndClamp();
   testPetEventsBlockedForEggAndCeremony();
   testPersonalityIsDerivedWithoutMutating();
@@ -1232,6 +1435,8 @@ int main() {
   testDexRewardsApplyOnceAndCap();
   testCollectionRanksAndFrameSelection();
   testSpeciesChirpProfilesAreValidAndIndividual();
+  testSpeciesChirpReflectsTypeSizeAndStage();
+  testPetVoiceCueFollowsState();
   testPetInteractionCooldownAndPersonalityBonus();
   testNewPetResetsInteractionAndDecisionDeferrals();
   testLevelCapsAtOneHundred();
@@ -1261,6 +1466,10 @@ int main() {
   testThumbBlobValidation();
   testSaveBackupRoundTripAndValidation();
 
+  testSaveFormatMatchingKeyLoadsNormally();
+  testSaveFormatMismatchStartsFresh();
+  testSaveFormatMissingKeyStartsFresh();
+  testWrongSizedDexBitmapIsIgnored();
   if (failures) {
     std::cerr << failures << " Testfehler\n";
     return EXIT_FAILURE;

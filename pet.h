@@ -21,6 +21,8 @@
 enum : uint8_t { CER_NONE = 0, CER_FAREWELL, CER_RUNAWAY, CER_RELEASE };
 
 enum PetMood : uint8_t { MOOD_HAPPY, MOOD_SAD, MOOD_EATING, MOOD_SLEEPING };
+// Which mood sound fits the current state (none while asleep, egg or ceremony).
+enum PetVoice : uint8_t { VOICE_NONE, VOICE_HAPPY, VOICE_HUNGRY, VOICE_SLEEPY, VOICE_SAD };
 enum PetEventType : uint8_t { PET_EVENT_BERRY = 0, PET_EVENT_HEART, PET_EVENT_SPARKLE };
 enum PetPersonality : uint8_t {
   PERS_BALANCED = 0,
@@ -150,6 +152,10 @@ public:
   uint16_t memoHi = 0;     // record de rondas del minijuego memo
   uint16_t cleanHi = 0;    // record del minijuego clean
   uint16_t typeHi = 0;     // record del minijuego type match
+  uint16_t laneHi = 0;     // best score of the lanes minigame (NVS "lnhi")
+  uint16_t fishHi = 0;     // best score of the fishing minigame (NVS "fshi")
+  uint16_t tiltHi = 0;     // best score of the tilt minigame (NVS "tlhi")
+  uint16_t rhythmHi = 0;   // best score of the rhythm minigame (NVS "rthi")
   uint16_t battleWins = 0, battleLosses = 0;
   uint16_t battleStreak = 0, bestBattleStreak = 0;
   uint8_t collectionFrame = 0;  // 0=Basis, weitere Rahmen ueber Dex-Meilensteine
@@ -179,11 +185,13 @@ public:
   bool saveLoadedFromNvs = false;
   bool saveCreatedThisBoot = false;
 
-  void begin();                 // carga estado de NVS (o crea el primer huevo)
+  // SAVE_FORMAT is bumped only together with a MAJOR firmware version (see AGENTS.md).
+  // A save with a missing or different "savever" key is cleared and a fresh pet starts.
+  static constexpr uint8_t SAVE_FORMAT = 1;
+  void begin(uint8_t expectedFormat = SAVE_FORMAT);  // loads the state from NVS (or creates the first egg)
   bool update(uint32_t nowMs);  // true cuando avanzo el estado del bicho
 
   // Acciones (botones tactiles)
-  void feed();              // baya roja (compatibilidad)
   void feedBerry(uint8_t color);  // 0 roja, 1 azul, 2 verde
   void feedCandy();
   bool lovesBerry(uint8_t color) const {
@@ -194,6 +202,10 @@ public:
   uint8_t applyMemoResult(uint8_t rounds);
   uint8_t applyCleanResult(uint8_t score);
   uint8_t applyTypeResult(uint8_t score);
+  uint8_t applyLaneResult(uint8_t score);  // lanes: trains speed, returns the speed gain
+  uint8_t applyTiltResult(uint8_t score);  // tilt: trains attack, returns the attack gain
+  uint8_t applyRhythmResult(uint8_t score);  // rhythm: trains speed, returns the speed gain
+  uint8_t applyFishResult(uint8_t score);  // fishing: trains defense and feeds, returns the defense gain
   bool applyPetEvent(uint8_t eventType);
   uint8_t interactPet(bool eveningBonus);
   bool applyShake();
@@ -227,6 +239,7 @@ public:
   bool startExpedition(uint8_t minutes, uint32_t nowEpoch, uint8_t luckRoll, uint8_t itemRoll = 0,
                        ExpeditionSite site = EXP_SITE_COAST, uint8_t bonusRoll = 99);
   ExpeditionItem claimExpedition(uint32_t nowEpoch);
+  bool expeditionClaimBlocked() const;  // the find cannot go into the bag (cap reached or no training stat left)
   bool useExpeditionItem(ExpeditionItem item, int8_t trainingStat = -1);
   uint8_t hoennSealCount() const;
   bool hasHoennSeal(ExpeditionSite site) const;
@@ -267,7 +280,6 @@ public:
   uint8_t evolutionRequiredLevelFor(int16_t target) const;
   bool canEvolveTo(int16_t target) const;
   void evolveTo(int16_t target);  // transforma a un objetivo elegido
-  void evolve();                  // compatibilidad: elige una opcion disponible
   bool canFarewellNow() const;  // forma final + 7 dias: lista para despedirse (boton)
   bool canRunawayNow() const;   // abandono total 1h: lista para escaparse (boton triste)
   // el usuario decide en un dialogo; "mantener/quedaros" pospone y re-ofrece luego
@@ -280,6 +292,8 @@ public:
   bool awaitingStarter() const { return starterPick; }
   void chooseStarter(int16_t dex) { eggTarget = dex; starterPick = false; save(); }
   void factoryReset() { prefs.clear(); }  // borra la NVS (test: comando serie WIPE)
+  void dbgSave() { save(); }  // test
+  Preferences &dbgPrefs() { return prefs; }  // test: inspect or tamper with the stored keys
   void dbgRunawayReady() { fullness = joy = energy = hygiene = 0; neglectTicks = RUNAWAY_TICKS; }  // test
   uint8_t level() const {
     uint32_t raw = 1UL + ageMinutes / MINUTES_PER_LEVEL;
@@ -319,6 +333,7 @@ public:
   }
   uint8_t lowestStat() const { return min(min(fullness, joy), min(energy, hygiene)); }
   PetMood mood() const;
+  PetVoice voiceCue() const;
   // progreso de la ceremonia de despedida/escapada, 0..1 (para animarla)
   float ceremonyT() const {
     if (ceremony == CER_NONE) return 0.0f;
@@ -348,6 +363,7 @@ public:
 
 private:
   Preferences prefs;
+  uint8_t saveFormat = SAVE_FORMAT;
   uint32_t lastTick = 0;
   uint32_t eatUntil = 0;
   uint32_t heartUntil = 0;

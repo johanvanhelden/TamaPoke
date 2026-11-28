@@ -3,7 +3,7 @@
 [![Flash in browser](https://img.shields.io/badge/flash-in%20browser-FF6B00?logo=googlechrome&logoColor=white)](https://shadowenemyx.github.io/TamaPoke/web/)
 [![MakerWorld](https://img.shields.io/badge/MakerWorld-3D%20case-00AE42?logo=bambulab&logoColor=white)](https://makerworld.com/es/models/2937822-tamapoke-a-pokemon-pokeball-tamagotchi)
 ![Board](https://img.shields.io/badge/board-ESP32--S3%20round%20AMOLED-E7352C?logo=espressif&logoColor=white)
-![Firmware](https://img.shields.io/badge/firmware-v0.1.0-4F93C4)
+![Firmware](https://img.shields.io/badge/firmware-v1.0.1-4F93C4)
 ![Pokédex](https://img.shields.io/badge/Pok%C3%A9mon-386-E8503A)
 ![Languages](https://img.shields.io/badge/languages-6-FFCB05)
 
@@ -20,7 +20,7 @@ firmware changes. This fork adds:
 
 - **Installer from this fork:** <https://johanvanhelden.github.io/TamaPoke/>.
   GitHub Actions publishes it from every push to `johan` (native tests, then the
-  public Gen‑3 release build). It serves this fork's firmware `0.1.0` (the fork has
+  public Gen‑3 release build). It serves this fork's firmware `1.0.1` (the fork has
   its own version, based on upstream `1.36.2`). Builds are tagged
   `<version>-johan-<shortsha>` and the commit is shown on the page. Install steps are the same as below.
 - **Desktop emulator:** `make emu` / `make emu-fast` runs the real firmware in an
@@ -37,11 +37,16 @@ installer, which is a separate build.
 ### [Open the ShadowEnemyx web installer](https://shadowenemyx.github.io/TamaPoke/web/) or [this fork's installer](https://johanvanhelden.github.io/TamaPoke/)
 
 The ShadowEnemyx installer serves upstream firmware `1.36.2` and this fork's
-installer serves fork firmware `0.1.0` (based on upstream `1.36.2`), both with
+installer serves fork firmware `1.0.1` (based on upstream `1.36.2`), both with
 all 386 Pokémon from Generations 1–3. Use desktop **Chrome or Edge**:
 
 1. Connect the Waveshare board by USB and install the firmware.
-2. When updating, leave **Erase device unchecked** to preserve the save.
+2. When updating, leave **Erase device unchecked** to preserve the save. **Exception: the first
+   time you install fork `1.x` (coming from upstream or from fork `0.x`), check Erase device.**
+   Fork `1.0.0` does not load older saves (a board that still holds one starts a fresh pet by itself, but
+   erasing is the clean way). From `1.0.0` on, minor and patch updates keep the save; a save-breaking
+   release needs a major version and the changelog says so under "Compatibility". Erasing only wipes the
+   pet and settings on the board, not the sprites on the microSD.
 3. Reconnect the board in step 2 and load the sprites onto the microSD.
 
 No ZIP, Arduino project or manual `.bin` download is required.
@@ -49,7 +54,7 @@ No ZIP, Arduino project or manual `.bin` download is required.
 ## Gen 3
 
 Gen 3 is now public. The hosted installers use the tested, debug-free release
-build (upstream `1.36.2`, fork `0.1.0`). The local `dev.html` page remains available only for development and
+build (upstream `1.36.2`, fork `1.0.1`). The local `dev.html` page remains available only for development and
 hardware diagnostics.
 
 > [!WARNING]
@@ -66,14 +71,19 @@ hardware diagnostics.
 - evolution with branching, day/night, bond and stat conditions
 - evolution care gate: strictly three of four needs above 40
 - persistent Pokédex/Box with raised and caught markers
-- wild battles, catching, training, five minigames and daily goals
-- expeditions with a small persistent item inventory, Hoenn tour sites and optional
-  walking goals (250 / 500 / 1,000 steps) that earn one extra item
+- wild battles, catching, training, nine minigames and daily goals
+- Adventure: a badge at the top left opens a hub with three destinations (coast, volcano,
+  forest) and trips of 15 / 30 / 60 minutes; the pet is visibly away (the destination's
+  scenery, exploring, emotes), comes back with a chest, and the finds fill a small
+  persistent item bag; Hoenn seals and optional walking goals (250 / 500 / 1,000 steps)
+  that earn one extra item
 - profile, personality, medals, collector ranks and cosmetic frames
 - RTC-based day/night and offline progression
-- synthetic species chirps and sound effects; no game audio or ROM samples
-- subtle moving `@SE` attribution watermark
-- persistent step counter visible at top left and on the Steps/Trail card
+- synthetic species chirps (shaped by type, body size and evolution stage), mood
+  sounds and sound effects; no game audio or ROM samples
+- animated day/night scenery per biome and a pet that idles, hops and shows mood
+  emotes depending on how it feels
+- persistent step counter, daily step goals and trail rank (in the Adventure journal)
 - complete browser save backup/restore with an automatic safety backup
 - Pokédex filters for region, raised, caught and Shiny Pokémon
 
@@ -89,11 +99,23 @@ the cadence filter confirms real rhythmic steps. Single bumps are rejected.
 
 ## Basic controls
 
-- Tap the Pokémon: pet it and play its synthetic chirp in the full sound mode.
-- Swipe sideways: Pokédex/gallery.
-- Swipe up: Profile, Personality, Daily, Box, Battle, Medals, Progress,
-  Expedition and Steps/Trail cards.
-- Swipe down: clock, language, sound, power saving and help.
+- Tap the Pokémon: pet it and play its synthetic chirp.
+- Swipe sideways: Pokédex/gallery. Every paged screen (Pokédex, cards, Adventure, settings, guide, minigames) has the same
+  bottom row: previous, X (close) and next buttons with page dots; a button is hidden at the first or last page.
+  Swiping sideways changes page too (a swipe right from the first Pokédex page still leaves), and a swipe up or down (or X) leaves.
+- Swipe up: Profile, Personality, Daily, Box, Battle, Medals and Progress cards.
+- Tap the ADVENTURE badge (top left): the Adventure hub. Swipe sideways or use the arrows
+  for the pages: one per destination (pick a trip length, then GO), TRIP (path, time left,
+  walk bonus, CLAIM the chest), BAG (use the supplies) and JOURNAL (steps, daily step
+  goals, trail rank, seals). The X button or a swipe up closes it.
+- Swipe down: settings with a page each for time, volume (master slider plus a second page with sliders per sound group), brightness (including
+  the PWR SAVE ON/OFF power saving button, explained on the page: longer battery with slower screen updates, not a brightness setting), language and about. Swipe sideways or use the
+  arrows to change page. Like every pager the middle button is X and only closes; on the time page
+  the separate green APPLY button sets the clock, while X or a swipe up closes without applying it.
+- In-game guide: the Help button on the About settings page opens 19 short pages (main screen and
+  gestures, pet, care, growth, wild battles, catching, Pokédex, daily goals, minigames, steps, supplies with icons, adventure,
+  settings, buttons) in all six languages.
+  The chevrons at the screen edges point toward the side where more pages are.
 - Hold the Pokémon for three seconds: release dialog.
 - Short PWR press: display on/off. Long PWR press: full power-off.
 
@@ -115,9 +137,9 @@ the separate `1.75C` is a different board.
 
 ## Developer builds
 
-Public release (upstream `1.36.2`, fork `0.1.0`) includes the Hoenn expedition
+Public release (upstream `1.36.2`, fork `1.0.1`) includes the Hoenn expedition
 sites and the optional 250/500/1,000-step tour goals. The local debug build is
-`0.1.0-local` in this fork (`1.36.2-hoenn-walk-local` upstream); see [local test notes](HOENN_WALK_LOCAL.md).
+`1.0.1-local` in this fork (`1.36.2-hoenn-walk-local` upstream); see [local test notes](HOENN_WALK_LOCAL.md).
 
 Board profile:
 
@@ -150,15 +172,49 @@ See [tools/emu/README.md](tools/emu/README.md).
 Build the local artifacts, serve the folder and open the required page:
 
 ```bash
-bash tools/build_web_local.sh
-python3 -m http.server 8000 --directory web
+make build && make server   # build the GitHub Pages site into _site, then serve it on 127.0.0.1:8000 (PORT=)
 ```
+
+### Flash the board locally (nothing is uploaded)
+
+One-time setup (needs `arduino-cli`, installed from your package manager or the
+[official instructions](https://arduino.github.io/arduino-cli/latest/installation/);
+the ESP32 core is a download of several hundred MB). The pinned versions are in the `env:` block of
+`.github/workflows/pages.yml`, the same ones CI uses:
+
+```bash
+arduino-cli config init
+arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+arduino-cli core update-index
+arduino-cli core install esp32:esp32@<ESP32_CORE>
+arduino-cli lib install "GFX Library for Arduino@<version>" "SensorLib@<version>" "XPowersLib@<version>"
+```
+
+Every time after that:
+
+1. `make build && make server`: builds the same installer page and release firmware as GitHub Pages
+   into `_site`, then serves it on `127.0.0.1` (`make server` alone is enough when the site is already
+   built; it warns when the sources are newer). A build with uncommitted changes is tagged `-dirty`.
+2. Open `http://127.0.0.1:8000/` in desktop **Chrome or Edge** with the board connected by USB.
+3. Install the firmware with **Erase device off**, or the pet's save is lost. The first install of
+   fork `1.x` from upstream or fork `0.x` is the exception: turn it **on**. A first install also needs
+   both sprite packs on the microSD (see Gen 3 above).
+
+The sprite packs in `_site` are copied from `web/*.pak` and never repacked; the microSD keeps its
+sprites across firmware flashes, so send the packs from the page only on a first install or when
+they change.
+
+The debug build (`TAMAPOKE_LOCAL_TEST`, `TESTMON` etc.) is separate: `make build-dev && make server-dev`
+serves `web/` and you open `http://127.0.0.1:8000/dev.html`. `build-dev` skips sprite packing
+unless `SPRITES=1` (first SD card or changed sprite data). More detail in
+[.github/skills/firmware-development/SKILL.md](.github/skills/firmware-development/SKILL.md).
 
 - `http://127.0.0.1:8000/` — current public Gen‑3 installer
 - `http://127.0.0.1:8000/dev.html` — Gen‑3 hardware/debug installer
 - `http://127.0.0.1:8000/release-gen3.html` — local release reference page
 
-Never enable **Erase device** for an update whose save should be retained.
+Never enable **Erase device** for an update whose save should be retained, except when the changelog
+says that version breaks saves (the first install of fork `1.x` from an older save does: erase then).
 
 ### Sprite pipeline
 

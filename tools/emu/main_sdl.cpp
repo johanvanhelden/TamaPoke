@@ -29,6 +29,7 @@ volatile bool g_touchDown = false;
 void emuSetSpriteDir(const char *);
 void emuAddSteps(uint32_t n);
 void emuShake();
+void emuTiltKeys(bool active, float x, float y);
 void setup();
 void loop();
 extern Arduino_Canvas *gfx;
@@ -179,7 +180,7 @@ static void writePPM(const char *path) {
 static std::vector<std::pair<int, int>> g_taps;
 static void runFor(uint32_t ms) {
   uint32_t start = millis();
-  while (millis() - start < ms) { loop(); usleep(1000); }
+  while (millis() - start < ms) { pumpStdin(); loop(); usleep(1000); }
 }
 static int headlessShot(const char *out, uint32_t ms) {
   setup();
@@ -261,6 +262,12 @@ int main(int argc, char **argv) {
         emuFireInterrupt();
       } else if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE) run = false;
       else if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_s && !e.key.repeat) emuShake();
+    }
+    {  // arrow keys tilt the board (raw accelerometer x/y in g: +ax rolls the ball down, -ay rolls it right; see tiltAxisMap in tilt.h)
+      const Uint8 *ks = SDL_GetKeyboardState(nullptr);
+      float ax = (ks[SDL_SCANCODE_DOWN] ? 0.4f : 0.0f) - (ks[SDL_SCANCODE_UP] ? 0.4f : 0.0f);
+      float ay = (ks[SDL_SCANCODE_LEFT] ? 0.4f : 0.0f) - (ks[SDL_SCANCODE_RIGHT] ? 0.4f : 0.0f);
+      emuTiltKeys(ax != 0.0f || ay != 0.0f, ax, ay);
     }
     // ~2 steps per real second while W is held, regardless of --fast
     if (SDL_GetKeyboardState(nullptr)[SDL_SCANCODE_W]) {
