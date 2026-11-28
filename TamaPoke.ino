@@ -50,9 +50,9 @@
 #error "Gen-3 source requires an explicit local-test or release build profile"
 #endif
 #ifdef TAMAPOKE_LOCAL_TEST
-#define FW_VERSION "1.0.1-local"
+#define FW_VERSION "1.0.2-local"
 #elif defined(TAMAPOKE_GEN3_RELEASE)
-#define FW_VERSION "1.0.1"
+#define FW_VERSION "1.0.2"
 #else
 #define FW_VERSION "1.35.3-soft-step"
 #endif
@@ -6053,11 +6053,24 @@ static void drawAdventureDestPage(const AdvDest &d, uint32_t epoch) {
     const AdvRect &c = R[ADV_D_CHIP0 + i];
     bool ok = mask & (1 << i);
     uint16_t col = i == 0 ? UI_BAR_OK : i == 1 ? 0x4C98 : UI_BAR_BAD;
-    if (ok && i == adventureChip) {
-      gfx->drawRoundRect(c.x - 3, c.y - 3, c.w + 6, c.h + 6, 12, UI_INK);
+    bool sel = ok && i == adventureChip;
+    if (sel) {  // white outside the dark ring keeps it visible on dark and light scenery
+      gfx->drawRoundRect(c.x - 6, c.y - 6, c.w + 12, c.h + 12, 15, UI_WHITE);
+      gfx->drawRoundRect(c.x - 5, c.y - 5, c.w + 10, c.h + 10, 14, UI_WHITE);
       gfx->drawRoundRect(c.x - 4, c.y - 4, c.w + 8, c.h + 8, 13, UI_INK);
+      gfx->drawRoundRect(c.x - 3, c.y - 3, c.w + 6, c.h + 6, 12, UI_INK);
+      gfx->drawRoundRect(c.x - 2, c.y - 2, c.w + 4, c.h + 4, 11, UI_INK);
     }
     gfx->fillRoundRect(c.x, c.y, c.w, c.h, 10, ok ? col : UI_TRACK);
+    if (sel) {
+      gfx->drawRoundRect(c.x + 3, c.y + 3, c.w - 6, c.h - 6, 8, UI_WHITE);
+      int cx = c.x + c.w - 15, cy = c.y + c.h - 15;  // check mark badge
+      gfx->fillCircle(cx, cy, 8, UI_WHITE);
+      for (int t = 0; t < 2; t++) {
+        gfx->drawLine(cx - 4, cy + t, cx - 1, cy + 3 + t, UI_INK);
+        gfx->drawLine(cx - 1, cy + 3 + t, cx + 4, cy - 3 + t, UI_INK);
+      }
+    }
     drawSettingsLabel(c.x, c.y + 8, c.w, 14, T(ADV_CHIP_LABEL[i]), 2, UI_WHITE);
     char cost[14];
     snprintf(cost, sizeof(cost), "-%u %s", Pet::expeditionEnergyCost(ADV_CHIP_MINUTES[i]), T(S_BAR_ENE));

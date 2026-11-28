@@ -28,8 +28,11 @@ plain version.
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-11-28
+
 ### Changed
 
+- The selected Adventure trip duration (15 / 30 / 60 min) now has a white and dark outline, a white inner border and a check mark badge, so it stays obvious on light and dark scenery; touch, disabled choices, trip start and saves are unchanged, and the guide's trip page mentions the tick. Saves stay compatible with 1.0.1 and upstream (no format change).
 - `README.md` now leads with this fork's installer, adds a screenshot gallery (`docs/screens/`, captured from the desktop emulator) and lists what this fork adds. Docs only; firmware and saves are unchanged.
 
 ## [1.0.1] - 2026-11-28

@@ -3,7 +3,7 @@
 [![Flash in browser](https://img.shields.io/badge/flash-in%20browser-FF6B00?logo=googlechrome&logoColor=white)](https://johanvanhelden.github.io/TamaPoke/)
 [![MakerWorld](https://img.shields.io/badge/MakerWorld-3D%20case-00AE42?logo=bambulab&logoColor=white)](https://makerworld.com/es/models/2937822-tamapoke-a-pokemon-pokeball-tamagotchi)
 ![Board](https://img.shields.io/badge/board-ESP32--S3%20round%20AMOLED-E7352C?logo=espressif&logoColor=white)
-![Firmware](https://img.shields.io/badge/firmware-v1.0.1-4F93C4)
+![Firmware](https://img.shields.io/badge/firmware-v1.0.2-4F93C4)
 ![Pokédex](https://img.shields.io/badge/Pok%C3%A9mon-386-E8503A)
 ![Languages](https://img.shields.io/badge/languages-6-FFCB05)
 
@@ -14,7 +14,7 @@ Pokémon of Generations 1–3 are included, in six languages.
 
 This project grew from [socquique/TamaPoke](https://github.com/socquique/TamaPoke)
 and [ShadowEnemyx/TamaPoke](https://github.com/ShadowEnemyx/TamaPoke); this
-repository is johanvanhelden's fork with its own firmware version (`1.0.1`, based
+repository is johanvanhelden's fork with its own firmware version (`1.0.2`, based
 on upstream firmware `1.36.2`), installer and desktop emulator. See
 [Credits and license](#credits-and-license).
 
@@ -28,7 +28,7 @@ on upstream firmware `1.36.2`), installer and desktop emulator. See
 ### [Open the TamaPoke web installer](https://johanvanhelden.github.io/TamaPoke/)
 
 GitHub Actions publishes the installer from every push to `johan` (native tests,
-then the public Gen‑3 release build). It serves firmware `1.0.1` with all 386
+then the public Gen‑3 release build). It serves firmware `1.0.2` with all 386
 Pokémon from Generations 1–3. Builds are tagged `<version>-johan-<shortsha>` and
 the commit is shown on the page. Use desktop **Chrome or Edge**:
 
@@ -116,7 +116,7 @@ The scenery follows the real-time clock, with animated clouds, stars and per-bio
 Details and compatibility notes per change are in [CHANGELOG.md](CHANGELOG.md).
 
 - **Adventure (phase 1):** a badge at the top left opens a hub with three destinations
-  (coast, volcano, forest) and trips of 15 / 30 / 60 minutes. The pet is visibly away
+  (coast, volcano, forest) and trips of 15 / 30 / 60 minutes (the chosen duration has a bright outline and a check mark). The pet is visibly away
   (the destination's scenery, exploring, emotes), comes back with a chest, and the finds fill a
   small persistent item bag. Hoenn seals and optional walking goals (250 / 500 / 1,000 steps)
   earn one extra item. Further Adventure phases are only planned (see [ROADMAP.md](ROADMAP.md)).
@@ -187,9 +187,9 @@ the separate `1.75C` is a different board.
 
 ## Developer builds
 
-The public release (firmware `1.0.1`, based on upstream `1.36.2`) includes the Hoenn expedition
+The public release (firmware `1.0.2`, based on upstream `1.36.2`) includes the Hoenn expedition
 sites and the optional 250/500/1,000-step tour goals. The local debug build is
-`1.0.1-local`; see [local test notes](HOENN_WALK_LOCAL.md).
+`1.0.2-local`; see [local test notes](HOENN_WALK_LOCAL.md).
 
 Board profile:
 

@@ -110,7 +110,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Ya esta fuera", "Recoge primero", "Duerme ahora", "Ahora no", "Ha vuelto!", "USAR", "Bono andar %u/%u",
     "Mochila llena: usa algo",
     "SUMINISTROS", "Snack: +25 COM, +5 FEL.", "Tonico: +30 ENE.", "Kit: +30 LIM, -1 caca.", "Ficha: +2 stat (max 100)", "Max 3 c/u: viajes, pasos",
-    "AVENTURA: VIAJE", "Elige sitio y tiempo: YA", "15/30/60m: 12/20/32 ENE.", "Explora el lugar.", "Andar: +1 objeto extra.", "Mochila llena: no recoge",
+    "AVENTURA: VIAJE", "Toca tiempo; marca=ok", "15/30/60m: 12/20/32 ENE.", "Explora el lugar.", "Andar: +1 objeto extra.", "Mochila llena: no recoge",
     "Ahorro\nON = mas bateria, pantalla\nmas lenta. OFF = normal.",
   },
   // ---------------- EN ----------------
@@ -215,7 +215,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Already away", "Collect your find first", "Sleeping now", "Not right now", "Your pet is back!", "USE", "Walk bonus %u/%u",
     "Bag full: use one first",
     "SUPPLIES", "Snack: +25 food, +5 joy", "Tonic: +30 energy.", "Kit: +30 HYG, -1 poop.", "Token: +2 stat, max 100", "Max 3 each: trips, steps",
-    "ADVENTURE TRIP", "Pick place+time, then GO", "15/30/60m: 12/20/32 ENE.", "Pet explores the place.", "Walking: +1 bonus item.", "CLAIM; full bag blocks.",
+    "ADVENTURE TRIP", "Tap time (tick), then GO", "15/30/60m: 12/20/32 ENE.", "Pet explores the place.", "Walking: +1 bonus item.", "CLAIM; full bag blocks.",
     "Power save\nON = longer battery, slower\nscreen updates. OFF = normal.",
   },
   // ---------------- FR ----------------
@@ -320,7 +320,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Deja parti", "Recupere d'abord", "Il dort", "Pas maintenant", "Il est de retour!", "UTILISER", "Bonus marche %u/%u",
     "Sac plein: utilise-en un",
     "FOURNITURES", "Snack: +25 repas +5 joie", "Tonic: +30 ENE.", "Kit: +30 HYG, -1 caca.", "Jeton: +2 stat (max 100)", "Max 3: aventure, pas.",
-    "AVENTURE: VOYAGE", "Lieu + duree, puis GO.", "15/30/60m: 12/20/32 ENE.", "Il explore le lieu.", "Marcher: +1 objet bonus", "Sac plein: pas de coffre",
+    "AVENTURE: VOYAGE", "Touche duree; coche=ok", "15/30/60m: 12/20/32 ENE.", "Il explore le lieu.", "Marcher: +1 objet bonus", "Sac plein: pas de coffre",
     "Eco energie\nON = plus d'autonomie, ecran\nplus lent. OFF = normal.",
   },
   // ---------------- DE ----------------
@@ -425,7 +425,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Schon unterwegs", "Erst Fund abholen", "Schlaeft gerade", "Jetzt nicht", "Ist zurueck!", "NUTZEN", "Gehbonus %u/%u",
     "Beutel voll: nutze eins",
     "VORRAETE", "Snack: +25 Essen +5 Fr.", "Tonic: +30 ENE.", "Kit: +30 HYG, -1 Haufen", "Token: +2 Wert (max 100)", "Max 3: Reisen, Schritte",
-    "ABENTEUER: REISE", "Ort + Dauer, dann LOS.", "15/30/60m: 12/20/32 ENE.", "Es erkundet den Ort.", "Gehen: +1 Bonus-Item.", "Beutel voll: Stopp.",
+    "ABENTEUER: REISE", "Dauer tippen; Haken=Wahl", "15/30/60m: 12/20/32 ENE.", "Es erkundet den Ort.", "Gehen: +1 Bonus-Item.", "Beutel voll: Stopp.",
     "Sparmodus\nAN = Akku laenger, Anzeige\nlangsamer. AUS = normal.",
   },
   // ---------------- IT ----------------
@@ -530,7 +530,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Gia fuori", "Ritira prima", "Dorme ora", "Non ora", "E tornato!", "USA", "Bonus passi %u/%u",
     "Zaino pieno: usane uno",
     "SCORTE", "Snack: +25 cibo +5 gioia", "Tonico: +30 ENE.", "Kit: +30 IGI, -1 cacca.", "Gettone: +2 stat (100)", "Max 3: viaggi e passi.",
-    "VIAGGIO", "Luogo + durata, poi VAI.", "15/30/60m: 12/20/32 ENE.", "Esplora il luogo.", "Camminare: +1 bonus.", "Zaino pieno: no ritiro.",
+    "VIAGGIO", "Tocca durata; spunta=ok", "15/30/60m: 12/20/32 ENE.", "Esplora il luogo.", "Camminare: +1 bonus.", "Zaino pieno: no ritiro.",
     "Risparmio\nON = piu batteria, schermo\npiu lento. OFF = normale.",
   },
   // ---------------- PT ----------------
@@ -635,7 +635,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Ja esta fora", "Colete primeiro", "Dorme agora", "Agora nao", "Voltou!", "USAR", "Bonus passos %u/%u",
     "Mochila cheia: use um",
     "SUPRIMENTOS", "Snack: +25 COM, +5 ALE", "Tonico: +30 ENE.", "Kit: +30 HIG, -1 coco.", "Ficha: +2 stat (max 100)", "Max 3: viagens, passos.",
-    "AVENTURA: VIAGEM", "Lugar + tempo, e VAI.", "15/30/60m: 12/20/32 ENE.", "Ele explora o lugar.", "Andar: +1 item bonus.", "Mochila cheia: bloqueia.",
+    "AVENTURA: VIAGEM", "Toque tempo; marca=ativo", "15/30/60m: 12/20/32 ENE.", "Ele explora o lugar.", "Andar: +1 item bonus.", "Mochila cheia: bloqueia.",
     "Economia\nON = mais bateria, tela mais\nlenta. OFF = normal.",
   },
 };
