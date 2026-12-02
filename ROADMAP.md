@@ -25,8 +25,8 @@ in `AGENTS.md`; `AI_HANDOFF.md` is German history and stays as it is.
 - Fork version `1.1.0` (`FW_VERSION` in `TamaPoke.ino`) is prepared on
   `feature/claude-code-and-review-fixes`: Claude Code tooling, audible short sounds and softer default
   volume, the redesigned Adventure badge and hinged chest, and a screen-by-screen UI polish. Check
-  `git log johan..HEAD` for the state. Pushing, merging into `johan` (CI then deploys Pages), tagging
-  `johan-v1.1.0` and any GitHub release are the owner's job.
+  `git log johan..HEAD` for the state. Pushing, merging into `johan` (CI then deploys Pages), and the GitHub
+  release (tag `1.1.0`) are the owner's job.
 - Saves stay compatible within 1.x; Erase device stays off (the `savever` gate clears pre-1.0 saves by
   itself).
 - Everyday loop: `make test`, `make build && make server` (the same page as GitHub Pages, flash with
