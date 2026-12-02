@@ -85,6 +85,7 @@ Everything runs on the host (WSL2, Ubuntu); there is no Docker. Use the `make` t
 - Keep new features in new files with minimal hooks into `TamaPoke.ino`, and do not reformat existing code, so upstream merges stay small.
 - Remotes and git config are set up by the developer on every machine; do not change them. One-time setup:
   - `git remote add upstream https://github.com/ShadowEnemyx/TamaPoke.git`
+  - `git branch main origin/main` (a fresh clone only has `johan` locally)
   - `git config rerere.enabled true` (repo-local on purpose, so it does not affect other projects)
 
 ## Data handling
