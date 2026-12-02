@@ -73,13 +73,13 @@ static const uint8_t SFX_CATEGORY[] = {
   VOLCAT_UI,     // COUNTER
   VOLCAT_UI,     // MENU
   VOLCAT_UI,     // GAME_START
-  VOLCAT_UI,     // BALL_BOUNCE
-  VOLCAT_UI,     // BALL_MISS
-  VOLCAT_UI,     // MEMO_STEP
-  VOLCAT_UI,     // MEMO_PAD_0
-  VOLCAT_UI,     // MEMO_PAD_1
-  VOLCAT_UI,     // MEMO_PAD_2
-  VOLCAT_UI,     // MEMO_PAD_3
+  VOLCAT_GAME,   // BALL_BOUNCE
+  VOLCAT_GAME,   // BALL_MISS
+  VOLCAT_GAME,   // MEMO_STEP
+  VOLCAT_GAME,   // MEMO_PAD_0
+  VOLCAT_GAME,   // MEMO_PAD_1
+  VOLCAT_GAME,   // MEMO_PAD_2
+  VOLCAT_GAME,   // MEMO_PAD_3
   VOLCAT_GAME,   // ATTACK_QUICK
   VOLCAT_GAME,   // ATTACK_HEAVY
   VOLCAT_GAME,   // ENEMY_HIT
@@ -98,6 +98,10 @@ static const uint8_t SFX_CATEGORY[] = {
   VOLCAT_PET,    // PET_SAD
   VOLCAT_PET,    // PET_PURR
 };
+// Category loudness on a fresh board (before the slider is ever moved). Interface blips sit
+// lower than the rest: at the same level they sound harsher than game and pet sounds.
+static const uint8_t VOLCAT_DEFAULT[VOLCAT_COUNT] = { 100, 50, 100, 100 };
+
 // The test sound of each category slider (Volume page 2): a clearly audible sound of that
 // category, not a blip. Interface: the three-note game-start phrase; game and battle: the
 // battle-win jingle.

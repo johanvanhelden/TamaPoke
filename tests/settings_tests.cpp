@@ -269,6 +269,8 @@ static void testEverySfxHasAValidCategory() {
   EXPECT_TRUE(SFX_CATEGORY[SFX_TAP] == VOLCAT_UI);
   EXPECT_TRUE(SFX_CATEGORY[SFX_BATTLE_WIN] == VOLCAT_GAME);
   EXPECT_TRUE(SFX_CATEGORY[SFX_HATCH] == VOLCAT_EVENT);
+  EXPECT_TRUE(SFX_CATEGORY[SFX_MEMO_PAD_0] == VOLCAT_GAME);  // memo and rhythm notes follow the game slider
+  EXPECT_TRUE(VOLCAT_DEFAULT[VOLCAT_UI] < VOLCAT_DEFAULT[VOLCAT_GAME]);
 }
 
 static void testCombinedGainBounds() {
