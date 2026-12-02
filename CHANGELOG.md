@@ -33,6 +33,7 @@ plain version.
 - Sound starts at 50 % master volume instead of 100 % on a new board or after a fresh start. A board whose volume was never changed in Settings also drops to 50 %; a volume you set yourself is kept. Saves are unchanged.
 - Short sounds are audible again on the board: the close tap and the memo and rhythm notes were swallowed while the amplifier warmed up. The warm-up silence is longer, and the amplifier stays on for a moment after a sound, so fast taps neither lag nor pay the warm-up again; a full sound queue drops the new sound instead of briefly stalling the screen. Which sounds play and their loudness are unchanged. Saves are unchanged.
 - Installing 1.0.0 or later over an older save no longer asks for Erase device: the firmware already starts a fresh pet by itself. README and the 1.0.0 compatibility note say so. Docs only.
+- A pet that is ready for a second evolution right after the first no longer shows the EVOLVE button over the evolution animation; the offer appears once the animation ends. Saves are unchanged.
 - Agent tooling moved from GitHub Copilot to Claude Code (`CLAUDE.md`, `.claude/`), CI runs `make validate` (native tests, hook tests, docs check) and only the deploy job gets Pages write rights, and the minigames are named in code instead of numbered. Saves are unchanged.
 
 ## [1.0.2] - 2026-11-28

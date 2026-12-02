@@ -839,7 +839,9 @@ bool Pet::canEvolveNow() const {
 }
 
 bool Pet::wantEvolveButton() const {
-  if (sleeping || !hasEvolutionPath(speciesId) || !evolutionLevelReached()) return false;
+  // A pet past both evolution levels qualifies again right after the first one; the offer
+  // waits until the animation is over so it does not cover the transformation.
+  if (sleeping || evolving() || !hasEvolutionPath(speciesId) || !evolutionLevelReached()) return false;
   if (level() >= 100) return ageMinutes >= evoDeclinedAge;
   return level() > evoDeclinedLv;
 }
