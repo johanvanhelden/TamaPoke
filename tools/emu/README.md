@@ -36,11 +36,12 @@ Pixels outside the round bezel are dimmed, not hidden, so you can see what the r
 | `--sprites DIR` | sprite directory (default `tools/sdcard/mons`) |
 | `--shot FILE.ppm` | headless: run without a window, write one frame and exit |
 | `--shot-ms N` | game time to run before the capture (default 3000) |
+| `--settle N` | with `--shot`: game ms to wait after each following `--tap`, `--swipe` or `--cmd` (default 600; repeatable, so it can change between steps). Use a small value such as 50 with `--shot-ms 0` to capture early animation frames |
 | `--tap X,Y` | with `--shot`: tap at panel coordinates; repeatable. Actions run after a 1 s boot |
 | `--swipe X1,Y1,X2,Y2` | with `--shot`: drag in 10 steps over about 340 ms (the sketch needs over 80 px along one axis, under 70 px across, under 800 ms) |
 | `--cmd "LINE"` | with `--shot`: feed a serial command, as if typed on stdin (for example `TESTMON 25 1`) |
 
-`--tap`, `--swipe` and `--cmd` run in command-line order and each settles 600 ms. Reach a deep state in one call: `tamapoke-emu --wipe --save .dev/tmp/x.nvs --tap 233,145 --tap 233,222 --cmd "TESTMON 25 1" --swipe 380,233,80,233 --shot .dev/tmp/shot.ppm`.
+`--tap`, `--swipe` and `--cmd` run in command-line order and each settles 600 ms unless `--settle` set another value before it. Reach a deep state in one call: `tamapoke-emu --wipe --save .dev/tmp/x.nvs --tap 233,145 --tap 233,222 --cmd "TESTMON 25 1" --swipe 380,233,80,233 --shot .dev/tmp/shot.ppm`.
 
 `make emu-shot TAPS="233,145" SWIPES="380,233,80,233" MS=2000` wraps the headless mode and writes `.dev/tmp/shot.ppm`.
 

@@ -23,9 +23,9 @@ emu: emu-build ## Run the emulator in a window (FAST=<n> speeds up time, SAVE=<f
 emu-fast: ## Run the emulator at 60x time speed
 	@$(MAKE) emu FAST=60
 
-emu-shot: emu-build ## Headless screenshot to .dev/tmp/shot.ppm (TAPS="x,y x,y" SWIPES="x1,y1,x2,y2 ..." MS=<ms> FAST=<n> optional)
+emu-shot: emu-build ## Headless screenshot to .dev/tmp/shot.ppm (TAPS="x,y x,y" SWIPES="x1,y1,x2,y2 ..." MS=<ms> FAST=<n> SETTLE=<ms> optional)
 	@mkdir -p .dev/tmp
-	@tools/emu/tamapoke-emu --wipe --save .dev/tmp/shot.nvs --fast $(FAST) $(foreach t,$(TAPS),--tap $(t)) $(foreach s,$(SWIPES),--swipe $(s)) --shot .dev/tmp/shot.ppm --shot-ms $(or $(MS),3000)
+	@tools/emu/tamapoke-emu --wipe --save .dev/tmp/shot.nvs --fast $(FAST) $(if $(SETTLE),--settle $(SETTLE)) $(foreach t,$(TAPS),--tap $(t)) $(foreach s,$(SWIPES),--swipe $(s)) --shot .dev/tmp/shot.ppm --shot-ms $(or $(MS),3000)
 
 clean: ## Remove native test and emulator build output
 	@cd tests && make clean
