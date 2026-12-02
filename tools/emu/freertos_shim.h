@@ -53,6 +53,14 @@ inline BaseType_t xQueueReceive(QueueHandle_t q, void *item, TickType_t wait) {
   return pdTRUE;
 }
 
+inline BaseType_t xQueuePeek(QueueHandle_t q, void *item, TickType_t wait) {
+  std::unique_lock<std::mutex> lk(q->m);
+  auto has = [&] { return !q->items.empty(); };
+  if (!has() && (wait == 0 || !q->cv.wait_for(lk, std::chrono::milliseconds(wait), has))) return pdFALSE;
+  memcpy(item, q->items.front().data(), q->itemSize);
+  return pdTRUE;
+}
+
 inline unsigned uxQueueMessagesWaiting(QueueHandle_t q) {
   std::lock_guard<std::mutex> lk(q->m);
   return (unsigned)q->items.size();
