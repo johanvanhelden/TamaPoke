@@ -434,6 +434,10 @@ Candidates, each as its own small change and re-implemented (see `FORKS.md` for 
   Nintendo material, which conflicts with the audio policy. See `FORKS.md`.
 - **Player-supplied audio from the SD card** (the ccs21 approach). Possible without audio in the
   repository; not planned.
+- **Sleep as a level farm.** Level follows age (one per hour, asleep too), and sleeping needs stop at
+  a floor with no neglect or runaway, so days of sleep give free levels (seen 2026-12-02: Lv.87). Kept on
+  purpose for now: it makes the pet low-stress. If it changes, the preferred fix is waking up by
+  itself after a night (~10 h or in the morning), not pausing growth during sleep.
 - **Language cleanup.** Old Spanish and German comments are translated only when a line is edited
   anyway. A single translation commit right after an upstream merge is the least painful moment.
 
