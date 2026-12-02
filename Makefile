@@ -23,9 +23,9 @@ emu: emu-build ## Run the emulator in a window (FAST=<n> speeds up time, SAVE=<f
 emu-fast: ## Run the emulator at 60x time speed
 	@$(MAKE) emu FAST=60
 
-emu-shot: emu-build ## Headless screenshot to .dev/tmp/shot.ppm (TAPS="x,y x,y" MS=<ms> FAST=<n> optional)
+emu-shot: emu-build ## Headless screenshot to .dev/tmp/shot.ppm (TAPS="x,y x,y" SWIPES="x1,y1,x2,y2 ..." MS=<ms> FAST=<n> optional)
 	@mkdir -p .dev/tmp
-	@tools/emu/tamapoke-emu --wipe --save .dev/tmp/shot.nvs --fast $(FAST) $(foreach t,$(TAPS),--tap $(t)) --shot .dev/tmp/shot.ppm --shot-ms $(or $(MS),3000)
+	@tools/emu/tamapoke-emu --wipe --save .dev/tmp/shot.nvs --fast $(FAST) $(foreach t,$(TAPS),--tap $(t)) $(foreach s,$(SWIPES),--swipe $(s)) --shot .dev/tmp/shot.ppm --shot-ms $(or $(MS),3000)
 
 clean: ## Remove native test and emulator build output
 	@cd tests && make clean
@@ -48,7 +48,7 @@ pages-check: ## Build the Pages site into a temporary directory and run its guar
 	@bash tools/build_pages.sh --check
 
 build: ## Build the installer site (same page and release firmware as GitHub Pages) into _site (needs Arduino CLI)
-	@command -v arduino-cli >/dev/null 2>&1 || { echo "arduino-cli not found. Do the one-time setup first: see 'One-time setup (arduino-cli)' in .github/skills/firmware-development/SKILL.md." >&2; exit 1; }
+	@command -v arduino-cli >/dev/null 2>&1 || { echo "arduino-cli not found. Do the one-time setup first: see 'One-time setup (arduino-cli)' in .claude/skills/firmware-development/SKILL.md." >&2; exit 1; }
 	@bash tools/build_pages.sh
 
 server: ## Serve _site (the GitHub Pages page) on 127.0.0.1 for flashing (PORT=<n>); run make build first
@@ -65,7 +65,7 @@ server: ## Serve _site (the GitHub Pages page) on 127.0.0.1 for flashing (PORT=<
 	@python3 -m http.server $(PORT) --bind 127.0.0.1 --directory _site
 
 build-dev: ## Build the TAMAPOKE_LOCAL_TEST debug firmware (TESTMON etc.) into web/firmware for dev.html (sprites skipped unless SPRITES=1)
-	@command -v arduino-cli >/dev/null 2>&1 || { echo "arduino-cli not found. Do the one-time setup first: see 'One-time setup (arduino-cli)' in .github/skills/firmware-development/SKILL.md." >&2; exit 1; }
+	@command -v arduino-cli >/dev/null 2>&1 || { echo "arduino-cli not found. Do the one-time setup first: see 'One-time setup (arduino-cli)' in .claude/skills/firmware-development/SKILL.md." >&2; exit 1; }
 	@echo "Local debug build: sprites $(if $(filter 1,$(SPRITES)),repacked (SPRITES=1),skipped; SPRITES=1 repacks them)."
 	@bash tools/build_web_local.sh $(if $(filter 1,$(SPRITES)),,--no-sprites)
 

@@ -1,6 +1,17 @@
 # TamaPoke
 
-See `AGENTS.md` for the project instructions and `README.md` for the product. Conventions per path live in `.github/instructions/`, domain workflows in `.github/skills/`.
+@AGENTS.md
+
+Conventions per path live in `.claude/rules/` (loaded automatically for matching files), domain workflows in `.claude/skills/`.
+
+## UI and UX workflow
+
+The owner cares about UI and UX as much as about the logic; `.claude/rules/ui.md` is the checklist.
+
+- When you brief a developer subagent on UI work, pass on every reference the owner gave (screenshots, "make it look like X") and point it to `.claude/rules/ui.md`.
+- After any change to what is drawn or how the user navigates, run the `ux-reviewer` subagent (change review) before reporting done. Brief it with the changed screens and states, the worst case, the references, and how to reach them (taps, or serial commands to prepare a save). Keep it to the changed screens and their direct way in and out; no full navigation walk per change.
+- Before a release (when the owner asks to prepare one), run the `ux-reviewer` once as a navigation audit over the whole app. Fix its findings (or have them fixed) and review again until it passes; tell the owner what it could not check.
+- Look at the key screenshots yourself too before you show the owner the result.
 
 ## Language
 

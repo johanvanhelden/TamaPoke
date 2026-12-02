@@ -1,5 +1,7 @@
 ---
-applyTo: "tools/*.py,tools/*.sh"
+paths:
+  - "tools/*.py"
+  - "tools/*.sh"
 ---
 
 # Build and asset tools

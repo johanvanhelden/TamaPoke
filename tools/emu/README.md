@@ -36,9 +36,13 @@ Pixels outside the round bezel are dimmed, not hidden, so you can see what the r
 | `--sprites DIR` | sprite directory (default `tools/sdcard/mons`) |
 | `--shot FILE.ppm` | headless: run without a window, write one frame and exit |
 | `--shot-ms N` | game time to run before the capture (default 3000) |
-| `--tap X,Y` | with `--shot`: tap at panel coordinates; repeatable. Taps run after a 1 s boot |
+| `--tap X,Y` | with `--shot`: tap at panel coordinates; repeatable. Actions run after a 1 s boot |
+| `--swipe X1,Y1,X2,Y2` | with `--shot`: drag in 10 steps over about 340 ms (the sketch needs over 80 px along one axis, under 70 px across, under 800 ms) |
+| `--cmd "LINE"` | with `--shot`: feed a serial command, as if typed on stdin (for example `TESTMON 25 1`) |
 
-`make emu-shot TAPS="233,145" MS=2000` wraps the headless mode and writes `.dev/tmp/shot.ppm`.
+`--tap`, `--swipe` and `--cmd` run in command-line order and each settles 600 ms. Reach a deep state in one call: `tamapoke-emu --wipe --save .dev/tmp/x.nvs --tap 233,145 --tap 233,222 --cmd "TESTMON 25 1" --swipe 380,233,80,233 --shot .dev/tmp/shot.ppm`.
+
+`make emu-shot TAPS="233,145" SWIPES="380,233,80,233" MS=2000` wraps the headless mode and writes `.dev/tmp/shot.ppm`.
 
 Without a window (agents, CI): `env -u DISPLAY -u WAYLAND_DISPLAY SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=disk SDL_DISKAUDIOFILE=out.raw tools/emu/tamapoke-emu ...` runs the full loop with serial commands on stdin.
 

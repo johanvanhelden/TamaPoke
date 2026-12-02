@@ -5,8 +5,7 @@ on:
     branches: [johan]
     paths-ignore:
       - "**/*.md"
-      - ".github/instructions/**"
-      - ".github/skills/**"
+      - ".claude/**"
   workflow_dispatch:
 
 permissions:

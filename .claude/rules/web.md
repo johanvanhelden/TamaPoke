@@ -1,5 +1,6 @@
 ---
-applyTo: "web/**"
+paths:
+  - "web/**"
 ---
 
 # Web installer

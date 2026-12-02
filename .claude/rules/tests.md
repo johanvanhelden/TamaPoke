@@ -1,5 +1,6 @@
 ---
-applyTo: "tests/**"
+paths:
+  - "tests/**"
 ---
 
 # Native tests

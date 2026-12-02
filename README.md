@@ -257,7 +257,7 @@ they change.
 The debug build (`TAMAPOKE_LOCAL_TEST`, `TESTMON` etc.) is separate: `make build-dev && make server-dev`
 serves `web/` and you open `http://127.0.0.1:8000/dev.html`. `build-dev` skips sprite packing
 unless `SPRITES=1` (first SD card or changed sprite data). More detail in
-[.github/skills/firmware-development/SKILL.md](.github/skills/firmware-development/SKILL.md).
+[.claude/skills/firmware-development/SKILL.md](.claude/skills/firmware-development/SKILL.md).
 
 - `http://127.0.0.1:8000/` — current public Gen‑3 installer
 - `http://127.0.0.1:8000/dev.html` — Gen‑3 hardware/debug installer
