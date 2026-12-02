@@ -8,11 +8,12 @@
 
 #define SAMPLE_RATE 16000
 
-// Silence streamed through I2S after the amplifier is enabled and before the first note of
-// every sound. The amplifier and the codec need a moment with running clocks before they pass
-// audio; without this lead-in the first ~100 ms of a short sound (a tap blip) was lost on the
-// board while long sounds stayed audible.
+// Silence streamed through I2S after the amplifier is enabled and before the first note of a
+// run of sounds (the amp stays on while more sounds wait). The amplifier and the codec need a
+// moment with running clocks before they pass audio; without this lead-in the first ~100 ms of
+// a short sound (a tap blip) was lost on the board while long sounds stayed audible.
 #define SFX_LEAD_IN_MS 60
+#define SFX_GAP_MS 20       // silence between queued sounds while the amp stays on
 
 // ---- sintetizador pequeño: onda, volumen, slide y ruido ----
 enum Wave : uint8_t { W_SQUARE = 0, W_TRI, W_SOFT, W_NOISE };

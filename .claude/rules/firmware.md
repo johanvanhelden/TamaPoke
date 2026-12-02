@@ -1,5 +1,8 @@
 ---
-applyTo: "*.ino,*.cpp,*.h"
+paths:
+  - "/*.ino"
+  - "/*.cpp"
+  - "/*.h"
 ---
 
 # Firmware (repository root)

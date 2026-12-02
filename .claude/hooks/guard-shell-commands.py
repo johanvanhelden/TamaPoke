@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""preToolUse guardrail for agent shell commands (not a security boundary).
+"""Claude Code PreToolUse guardrail for agent shell commands (not a security boundary).
 
 Denies recurring mistakes in this project:
 - `gh` (GitHub CLI): the owner does not want it used; read-only GitHub data comes from plain `curl`.
@@ -7,9 +7,8 @@ Denies recurring mistakes in this project:
 - `esptool` erase commands: erasing the flash wipes the pet's save (NVS).
 - `find /...`, which crawls the slow Windows mount under WSL.
 
-Accepts both the Copilot CLI/SDK payload (toolName + toolArgs) and the VS Code
-Local payload (tool_name + tool_input), and answers in both output shapes.
-Fails open on anything it cannot parse.
+Reads the PreToolUse payload (tool_name + tool_input) on stdin and denies with
+hookSpecificOutput. Fails open on anything it cannot parse.
 """
 
 import json
@@ -18,7 +17,7 @@ import re
 import shlex
 import sys
 
-SHELL_TOOLS = {"bash", "run_in_terminal"}
+SHELL_TOOLS = {"Bash"}
 
 ESPTOOLS = {"esptool", "esptool.py", "esptool.exe"}
 ERASE_COMMANDS = {"erase_flash", "erase-flash", "erase_region", "erase-region"}
@@ -115,13 +114,10 @@ def check_command(command, depth=0):
 
 
 def extract_command(payload):
-    tool_name = payload.get("toolName") or payload.get("tool_name") or ""
-    if tool_name not in SHELL_TOOLS:
+    if payload.get("tool_name") not in SHELL_TOOLS:
         return None
 
-    arguments = payload.get("toolArgs", payload.get("tool_input", {}))
-    if isinstance(arguments, str):
-        arguments = json.loads(arguments)
+    arguments = payload.get("tool_input")
     command = arguments.get("command") if isinstance(arguments, dict) else None
     return command if isinstance(command, str) else None
 
@@ -135,8 +131,6 @@ def main():
 
     if reason:
         json.dump({
-            "permissionDecision": "deny",
-            "permissionDecisionReason": reason,
             "hookSpecificOutput": {
                 "hookEventName": "PreToolUse",
                 "permissionDecision": "deny",

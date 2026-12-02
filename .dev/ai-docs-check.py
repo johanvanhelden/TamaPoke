@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Checks that the agent documentation is not stale (Python standard library only).
 
-- Every `applyTo` glob in .github/instructions/*.instructions.md matches an existing file.
-- Every `make <target>` in backticks or code blocks of AGENTS.md, README.md and .github/**/*.md exists.
+- Every `paths` glob in .claude/rules/*.md matches an existing file.
+- Every `make <target>` in backticks or code blocks of AGENTS.md, CLAUDE.md, README.md, .claude/**/*.md and .github/**/*.md exists.
 - Every path-like backtick token in AGENTS.md exists.
-- Every skill under .github/skills has a SKILL.md with name and description frontmatter.
+- Every skill under .claude/skills has a SKILL.md with name and description frontmatter.
 
 Exits 1 with a list of problems, 0 when everything is in order.
 """
@@ -45,6 +45,8 @@ def walk_files():
 
 
 def glob_to_regex(glob):
+    # A leading slash anchors the glob at the repository root, which is where matching starts anyway.
+    glob = glob.removeprefix("/")
     parts = []
     index = 0
     while index < len(glob):
@@ -72,25 +74,33 @@ def frontmatter(path):
     if not match:
         return None
     fields = {}
+    key = None
     for line in match.group(1).splitlines():
+        if line.lstrip().startswith("- ") and key:
+            # A YAML list item belongs to the last key; keep it as a comma-separated string.
+            item = line.lstrip()[2:].strip().strip("'\"")
+            fields[key] = f"{fields[key]},{item}" if fields[key] else item
+            continue
         key, separator, value = line.partition(":")
         if separator:
-            fields[key.strip()] = value.strip().strip("'\"")
+            key = key.strip()
+            fields[key] = value.strip().strip("'\"")
+        else:
+            key = None
     return fields
 
 
-def check_apply_to(files):
+def check_rule_paths(files):
     problems = []
-    for path in sorted((ROOT / ".github/instructions").glob("*.instructions.md")):
+    for path in sorted((ROOT / ".claude/rules").rglob("*.md")):
         fields = frontmatter(path)
         name = path.relative_to(ROOT).as_posix()
-        if not fields or not fields.get("applyTo"):
-            problems.append(f"{name}: missing `applyTo` frontmatter")
-            continue
-        for glob in (part.strip() for part in fields["applyTo"].split(",")):
+        if not fields or not fields.get("paths"):
+            continue  # A rule without paths loads for every task.
+        for glob in (part.strip() for part in fields["paths"].split(",")):
             expression = glob_to_regex(glob)
             if not any(expression.match(file) for file in files):
-                problems.append(f"{name}: applyTo `{glob}` matches no file")
+                problems.append(f"{name}: paths `{glob}` matches no file")
     return problems
 
 
@@ -107,8 +117,9 @@ def code_snippets(text):
 
 
 def doc_files():
-    for name in ("AGENTS.md", "README.md"):
+    for name in ("AGENTS.md", "CLAUDE.md", "README.md"):
         yield ROOT / name
+    yield from sorted((ROOT / ".claude").rglob("*.md"))
     yield from sorted((ROOT / ".github").rglob("*.md"))
 
 
@@ -152,7 +163,7 @@ def check_agents_paths():
 
 def check_skills():
     problems = []
-    for directory in sorted(path for path in (ROOT / ".github/skills").iterdir() if path.is_dir()):
+    for directory in sorted(path for path in (ROOT / ".claude/skills").iterdir() if path.is_dir()):
         name = directory.relative_to(ROOT).as_posix()
         skill = directory / "SKILL.md"
         if not skill.is_file():
@@ -170,7 +181,7 @@ def check_skills():
 def main():
     files = list(walk_files())
     problems = [
-        *check_apply_to(files),
+        *check_rule_paths(files),
         *check_make_targets(),
         *check_agents_paths(),
         *check_skills(),

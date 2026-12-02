@@ -5,15 +5,14 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[2]
-HOOK = ROOT / ".github/hooks/scripts/guard-shell-commands.py"
+HOOK = ROOT / ".claude/hooks/guard-shell-commands.py"
 
 
 def decision(command):
-    # The Copilot CLI/SDK sends toolArgs as a JSON-encoded string.
-    payload = {"toolName": "bash", "toolArgs": json.dumps({"command": command})}
+    payload = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": command}}
     result = subprocess.run([str(HOOK)], input=json.dumps(payload), text=True, capture_output=True)
     assert result.returncode == 0, result.stderr
-    return json.loads(result.stdout)["permissionDecision"] if result.stdout.strip() else None
+    return json.loads(result.stdout)["hookSpecificOutput"]["permissionDecision"] if result.stdout.strip() else None
 
 
 class GuardShellCommandsTest(unittest.TestCase):

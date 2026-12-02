@@ -11,9 +11,11 @@ Guide rule: every change that adds, removes or changes user-visible behavior (a 
 ## Where instructions live
 
 - This file: what applies to every task.
-- `.github/instructions/*.instructions.md`: conventions per path, loaded automatically for matching files.
-- `.github/skills/`: `emulator`, `firmware-development`, `web-installer`. Activate the matching skill when you work in that domain.
-- `.github/copilot-instructions.md`: language and review focus.
+- `.claude/rules/*.md`: conventions per path, loaded automatically for matching files.
+- `.claude/skills/`: `emulator`, `firmware-development`, `web-installer`. Activate the matching skill when you work in that domain.
+- `.claude/agents/`: `ux-reviewer`, which judges UI changes from emulator screenshots.
+- `CLAUDE.md`: imports this file and adds language and review focus.
+- `.claude/settings.json`: the shell-command hook and denied paths.
 - `ROADMAP.md`: planned and parked work with the reasoning; update it when a plan changes or ships.
 - `AI_HANDOFF.md` (German, long) holds the version chronicle and architecture notes; read it only when you need history. `progress.md` and `HOENN_WALK_LOCAL.md` are public-facing status notes. `CHANGELOG.md` lists what this fork changes versus upstream.
 
@@ -34,14 +36,14 @@ Everything runs on the host (WSL2, Ubuntu); there is no Docker. Use the `make` t
 | Validate the Pages build and the local installer build (needs Arduino CLI) | `make web-check` |
 | Validate the GitHub Pages site build (needs Arduino CLI) | `make pages-check` |
 
-- A `preToolUse` hook (`.github/hooks/`) denies `gh`, `git push`, `esptool` erase commands and `find /`. When it denies something, take the stated alternative instead of working around it.
+- A `PreToolUse` hook (`.claude/hooks/`) denies `gh`, `git push`, `esptool` erase commands and `find /`. When it denies something, take the stated alternative instead of working around it.
 - Never read or print `.gh-auth/` (a local GitHub login leftover).
 
 ## Validation
 
 - Run the smallest check that covers the change. Logic goes first into the native tests (`tests/`), then the emulator, and only then the hardware.
 - Native tests and the emulator do not replace hardware: display clipping, real touch, IMU, speaker and audio volume, SD transfer and save preservation are only proven on the board.
-- After changing `AGENTS.md`, `README.md`, `.github/instructions/`, `.github/skills/` or the `Makefile`, run `make ai-docs-check`. Changes to `.github/hooks/` are covered by `make test-agent-tools`.
+- After changing `AGENTS.md`, `README.md`, `CLAUDE.md`, `.claude/rules/`, `.claude/skills/` or the `Makefile`, run `make ai-docs-check`. Changes to `.claude/hooks/` are covered by `make test-agent-tools`.
 
 ## Conventions
 
@@ -66,7 +68,7 @@ Everything runs on the host (WSL2, Ubuntu); there is no Docker. Use the `make` t
 ## Versioning
 
 - `FW_VERSION` in `TamaPoke.ino` is the fork's own SemVer (`MAJOR.MINOR.PATCH`, `-local` suffix in the `TAMAPOKE_LOCAL_TEST` profile). It started at `0.1.0`; `1.0.0` is the first version that does not load older saves. `FW_BASE_UPSTREAM` records the upstream firmware version the fork is based on (currently `1.36.2`).
-- Bump `MAJOR` when saves are no longer compatible with upstream saves (or for another breaking change), `MINOR` for new gameplay or features, `PATCH` for fixes and small tweaks. From `1.0.0` on every `MINOR` and `PATCH` keeps saves compatible: NVS changes are additive (new keys with safe defaults) and `Pet::SAVE_FORMAT` (the `savever` key) is bumped only together with a `MAJOR` bump. A save with a missing or different `savever` is cleared and a fresh pet starts. A `MAJOR` bump that breaks saves is announced under "Compatibility" in the `CHANGELOG.md` entry, and the README keeps the note that the first install of that version needs Erase device on.
+- Bump `MAJOR` when saves are no longer compatible with upstream saves (or for another breaking change), `MINOR` for new gameplay or features, `PATCH` for fixes and small tweaks. From `1.0.0` on every `MINOR` and `PATCH` keeps saves compatible: NVS changes are additive (new keys with safe defaults) and `Pet::SAVE_FORMAT` (the `savever` key) is bumped only together with a `MAJOR` bump. A save with a missing or different `savever` is cleared and a fresh pet starts. A `MAJOR` bump that breaks saves is announced under "Compatibility" in the `CHANGELOG.md` entry and in the README. Erase device stays off: the `savever` gate clears the old save by itself (all settings live in the one `tamapoke` NVS namespace). Only a change that the gate cannot cover, such as a new partition layout, needs Erase device on, and then the changelog and README say so.
 - Bump only for firmware changes (anything compiled into the binary), once per feature or fix merged on `johan`, in the same commit as its `CHANGELOG.md` entry. Tooling-, docs- and CI-only changes do not bump.
 - Per bump touch: `FW_VERSION` (both profiles, keep the `-local` one in step) in `TamaPoke.ino`, `web/manifest-local.json` (version and part paths) and `web/dev.html` (`?v=` and label) for the local installer, a new dated `CHANGELOG.md` section (move the Unreleased entries into it), and `README.md` if it names the version. Nothing else: the Pages build and the emulator read the source. `make test` fails when the format is wrong.
 - Upstream merge: update `FW_BASE_UPSTREAM`, bump `MINOR` or `PATCH` by the size of the change, and add the changelog line "Merged upstream X".
@@ -83,6 +85,7 @@ Everything runs on the host (WSL2, Ubuntu); there is no Docker. Use the `make` t
 - Keep new features in new files with minimal hooks into `TamaPoke.ino`, and do not reformat existing code, so upstream merges stay small.
 - Remotes and git config are set up by the developer on every machine; do not change them. One-time setup:
   - `git remote add upstream https://github.com/ShadowEnemyx/TamaPoke.git`
+  - `git branch main origin/main` (a fresh clone only has `johan` locally)
   - `git config rerere.enabled true` (repo-local on purpose, so it does not affect other projects)
 
 ## Data handling
@@ -94,7 +97,7 @@ Everything runs on the host (WSL2, Ubuntu); there is no Docker. Use the `make` t
 ## Process
 
 - Do not use the `gh` CLI (the hook blocks it). Use plain `git` for local history. The repository is public, so read-only GitHub information (workflow runs, the live installer) can be fetched with plain `curl` from the public API, for example `curl -s "https://api.github.com/repos/johanvanhelden/TamaPoke/actions/runs?per_page=5"` and `https://johanvanhelden.github.io/TamaPoke/build-info.json`. Anything that writes to GitHub needs the developer.
-- Commit only when asked, and never push: the developer reviews and pushes. Write commit messages as [Conventional Commits](https://www.conventionalcommits.org/) with the `Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>` trailer.
+- Commit only when asked, and never push: the developer reviews and pushes. Write commit messages as [Conventional Commits](https://www.conventionalcommits.org/) with the `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` trailer.
 - Every commit and tag must be signed (the developer's `commit.gpgsign=true` signs `git commit`, but not commits made by plumbing such as `git commit-tree`, and not tags: use `-S` there and `git tag -s`). After rewriting or creating history, check `git log --format='%h %G? %s' main..HEAD`: every line must show `G`. GitHub shows unsigned commits as "Unverified".
 - Keep the history tidy: when two commits are about the same thing and the newest one corrects the one below it, squash them. If either commit is already pushed, ask the developer for confirmation first.
 - Open a pull request only when asked.

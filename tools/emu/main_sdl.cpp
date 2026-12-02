@@ -177,21 +177,39 @@ static void writePPM(const char *path) {
 }
 
 // Runs the firmware for `ms` of game time without a window and saves the frame.
-static std::vector<std::pair<int, int>> g_taps;
+struct ShotAction { enum { TAP, SWIPE, CMD } kind; int p[4]; std::string cmd; };
+static std::vector<ShotAction> g_actions;
 static void runFor(uint32_t ms) {
   uint32_t start = millis();
   while (millis() - start < ms) { pumpStdin(); loop(); usleep(1000); }
 }
+static void touchAt(int x, int y, bool down) {
+  g_touchX = x; g_touchY = y; g_touchDown = down;
+  emuFireInterrupt();
+}
 static int headlessShot(const char *out, uint32_t ms) {
   setup();
   runFor(1000);
-  for (auto &t : g_taps) {   // press, hold 120 ms, release, settle
-    g_touchX = t.first; g_touchY = t.second; g_touchDown = true;
-    emuFireInterrupt();
-    runFor(120);
-    g_touchDown = false;
-    emuFireInterrupt();
-    runFor(600);
+  for (auto &a : g_actions) {
+    if (a.kind == ShotAction::TAP) {   // press, hold 120 ms, release, settle
+      touchAt(a.p[0], a.p[1], true);
+      runFor(120);
+      touchAt(a.p[0], a.p[1], false);
+      runFor(600);
+    } else if (a.kind == ShotAction::SWIPE) {   // the sketch wants >80 px along one axis in under 800 ms
+      const int steps = 10;
+      touchAt(a.p[0], a.p[1], true);
+      runFor(40);
+      for (int i = 1; i <= steps; i++) {
+        touchAt(a.p[0] + (a.p[2] - a.p[0]) * i / steps, a.p[1] + (a.p[3] - a.p[1]) * i / steps, true);
+        runFor(30);
+      }
+      touchAt(a.p[2], a.p[3], false);
+      runFor(600);
+    } else {
+      g_lines.push_back(a.cmd);
+      runFor(600);
+    }
   }
   runFor(ms);
   writePPM(out);
@@ -214,8 +232,14 @@ int main(int argc, char **argv) {
     else if (!strcmp(argv[i], "--tap") && i + 1 < argc) {
       int x, y;
       if (sscanf(argv[++i], "%d,%d", &x, &y) != 2) { fprintf(stderr, "--tap needs X,Y\n"); return 2; }
-      g_taps.push_back({x, y});
+      g_actions.push_back({ShotAction::TAP, {x, y, 0, 0}, ""});
     }
+    else if (!strcmp(argv[i], "--swipe") && i + 1 < argc) {
+      int x1, y1, x2, y2;
+      if (sscanf(argv[++i], "%d,%d,%d,%d", &x1, &y1, &x2, &y2) != 4) { fprintf(stderr, "--swipe needs X1,Y1,X2,Y2\n"); return 2; }
+      g_actions.push_back({ShotAction::SWIPE, {x1, y1, x2, y2}, ""});
+    }
+    else if (!strcmp(argv[i], "--cmd") && i + 1 < argc) g_actions.push_back({ShotAction::CMD, {0, 0, 0, 0}, argv[++i]});
     else if (!strcmp(argv[i], "--wipe")) remove(save);
     else { fprintf(stderr, "unknown or incomplete option: %s\n", argv[i]); return 2; }
   }
