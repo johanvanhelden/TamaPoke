@@ -89,6 +89,17 @@ static void testEvolutionRequiresLevelAndHealthyStats() {
   EXPECT_TRUE(pet.isRegistered(5));
 }
 
+static void testNextEvolveOfferWaitsForTheAnimation() {
+  Pet pet = hatchedPet(4);
+  pet.ageMinutes = 86 * MINUTES_PER_LEVEL;  // Lv.87: past Charmeleon's level too
+  pet.evolveTo(pet.evolutionOption(0));
+  EXPECT_EQ(pet.speciesId, 5);
+  EXPECT_TRUE(!pet.wantEvolveButton());
+
+  gMockMillis += EVOLVE_ANIM_MS;
+  EXPECT_TRUE(pet.wantEvolveButton());
+}
+
 static void testEvolveOfferStaysWhenStatsDipAndReoffersAtCap() {
   Pet pet = hatchedPet(56);  // Menki
   pet.fullness = pet.joy = pet.energy = pet.hygiene = 80;
@@ -1413,6 +1424,7 @@ int main() {
   testEggHatchesChosenStarter();
   testBattleStatsUseBaseGenesLevelAndTraining();
   testEvolutionRequiresLevelAndHealthyStats();
+  testNextEvolveOfferWaitsForTheAnimation();
   testEvolveOfferStaysWhenStatsDipAndReoffersAtCap();
   testGolbatShowsEvolveCtaWithoutBond();
   testCareMistakeDelaysEvolution();

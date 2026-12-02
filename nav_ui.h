@@ -113,6 +113,20 @@ inline int pagerNavHit(int x, int y) {
 #define STATS_WILD_Y 286       // Battle card buttons, the last one ends y 360
 #define STATS_TRAIN_Y 324
 #define STATS_BTN_H 36
+#define GAL_CHIP_X 85          // region and filter chips (each cycles on tap), one row above the grid
+#define GAL_CHIP_Y 72
+#define GAL_CHIP_W 146
+#define GAL_CHIP_H 28
+#define GAL_CHIP_GAP 4
+// 0 region chip, 1 filter chip, -1 none (slack of 4 px, never reaching the header or the grid)
+inline int galleryChipHit(int x, int y) {
+  if (y < GAL_CHIP_Y - 4 || y >= GAL_CHIP_Y + GAL_CHIP_H + 4) return -1;
+  for (int i = 0; i < 2; i++) {
+    int fx = GAL_CHIP_X + i * (GAL_CHIP_W + GAL_CHIP_GAP);
+    if (x >= fx - 2 && x < fx + GAL_CHIP_W + 2) return i;
+  }
+  return -1;
+}
 #define GAL_X 105              // Pokedex grid: 4 x 4 cells of 64 px, ends y 364
 #define GAL_Y 108
 #define GAL_CELL 64
@@ -149,6 +163,24 @@ inline int evoChooserHit(int x, int y, int options) {
   if (x >= EVOCH_CANCEL_X - 6 && x < EVOCH_CANCEL_X + EVOCH_CANCEL_W + 6 &&
       y >= EVOCH_CANCEL_Y - 6 && y < EVOCH_CANCEL_Y + EVOCH_CANCEL_H + 12) return EVOCH_CANCEL;
   return EVOCH_NONE;
+}
+
+// ---- battle header: two columns inside the circle (all corners within r=222), RUN centred below ----
+#define BATTLE_COL_L 66           // left column x (player), 144 px wide
+#define BATTLE_COL_R 256          // right column x (foe)
+#define BATTLE_COL_W 144
+#define BATTLE_NAME_CHARS 10      // names are cut to this many characters (size 2, 120 px)
+#define BATTLE_NAME_Y 84
+#define BATTLE_LV_Y 104
+#define BATTLE_BAR_Y 126
+#define BATTLE_CHIP_Y 148
+#define BATTLE_RUN_X 187
+#define BATTLE_RUN_Y 196
+#define BATTLE_RUN_W 92
+#define BATTLE_RUN_H 34
+inline bool battleRunHit(int x, int y) {
+  return x >= BATTLE_RUN_X - 8 && x < BATTLE_RUN_X + BATTLE_RUN_W + 8 &&
+         y >= BATTLE_RUN_Y - 8 && y < BATTLE_RUN_Y + BATTLE_RUN_H + 8;
 }
 
 // ---- battle buttons: every corner stays inside the round panel (radius 233, 5 px margin) ----
@@ -202,26 +234,26 @@ inline PersonalityRows personalityRows() {
   return { 170, 196, 226, 260, { 284, 324 } };
 }
 
-// Box card header: title, caught count (size 2, centred), then a size-1 info row (known
-// left, dex goal right) and the sort chip centred below it. The list rows start at 122.
+// Box card header: title, caught count (size 2, centred), one centred size-1 info row (known
+// count and dex goal) and the 120x30 sort chip below it. The list rows start at 122.
 struct BoxHeaderRows {
   int16_t titleY, caughtY, infoY, chipX, chipY, chipW, chipH;
 };
 
 inline BoxHeaderRows boxHeaderRows() {
-  return { 30, 56, 78, 180, 92, 106, 24 };
+  return { 26, 50, 70, 173, 84, 120, 30 };
 }
 
-// Medal chips are 196 px wide with the label starting 44 px in: a label that does not fit
+// Medal chips are 180 px wide with the label starting 32 px in: a label that does not fit
 // at text size 2 (12 px per character) drops to size 1.
-#define MEDAL_TEXT_W 148
+#define MEDAL_TEXT_W 146
 inline uint8_t medalTextSize(int chars) {
   return chars * 12 <= MEDAL_TEXT_W ? 2 : 1;
 }
 
 // Profile card rows below the portrait frame (the frame's bottom edge is at y 302, its
-// ornaments reach y 317): info line, the size-1 collection title, then one
-// rank + known-count line that ends at y 360, above the pager dots (y 372). The rename hint (size 1) sits at the top inside
+// ornaments reach y 317): info line, then one
+// size-1 rank + known-count line that ends at y 354, above the pager dots (y 372). The rename hint (size 1) sits at the top inside
 // the portrait frame, the frame buttons beside it (see PROFILE_FRAME_*).
 #define PROFILE_FRAME_BTN_Y 190      // frame previous / next buttons: left and right of the portrait
 #define PROFILE_FRAME_BTN_W 44
@@ -230,11 +262,11 @@ inline uint8_t medalTextSize(int chars) {
 #define PROFILE_FRAME_NEXT_X 386
 #define PROFILE_FRAME_LABEL_Y 230    // "FRAME n/m" under the previous button (the sprite animates over the frame top)
 struct ProfileRows {
-  int16_t infoY, hintY, collectionY, rankY, knownY;
+  int16_t infoY, hintY, rankY, knownY;
 };
 
 inline ProfileRows profileRows() {
-  return { 318, 100, 340, 352, 352 };  // rank and known count share the line at 352
+  return { 318, 100, 346, 346 };  // rank and known count share the line at 346
 }
 
 // True when the whole rectangle lies inside the circle of radius r around (233, 233).
@@ -265,16 +297,19 @@ inline int battleResultHit(int x, int y, bool catchOffered) {
 }
 
 // ---- minigame / sack close control and result skipping ----
-#define GAME_CLOSE_STRIP_H 72     // a tap above this y leaves the game (the drawn chip marks it)
-#define GAME_CLOSE_CHIP_X 211     // visible chip, 44x18 at the top centre (clear of the score below)
-#define GAME_CLOSE_CHIP_Y 8
-#define GAME_CLOSE_CHIP_W 44
-#define GAME_CLOSE_CHIP_H 18
+#define GAME_CLOSE_CHIP_X 108     // X button at the top left, 60x28: clear of the size-3 titles (from x 179) and inside the circle
+#define GAME_CLOSE_CHIP_Y 44
+#define GAME_CLOSE_CHIP_W 60
+#define GAME_CLOSE_CHIP_H 28
+#define GAME_CLOSE_SLACK 8
 #define GAME_RESULT_MS 4000          // how long a minigame result screen stays (unchanged)
 #define SACK_RESULT_MS 3500
 #define GAME_RESULT_PROTECT_MS 1000  // a result screen ignores taps for this long, then a tap closes it
 
-inline bool gameCloseHit(int y) { return y < GAME_CLOSE_STRIP_H; }
+inline bool gameCloseHit(int x, int y) {
+  return x >= GAME_CLOSE_CHIP_X - GAME_CLOSE_SLACK && x < GAME_CLOSE_CHIP_X + GAME_CLOSE_CHIP_W + GAME_CLOSE_SLACK &&
+         y >= GAME_CLOSE_CHIP_Y - GAME_CLOSE_SLACK && y < GAME_CLOSE_CHIP_Y + GAME_CLOSE_CHIP_H + GAME_CLOSE_SLACK;
+}
 
 // A result screen lasts totalMs (until = its end); a tap closes it once protectMs have passed.
 // Wrap-safe (millis() arithmetic); false when the result has already ended.

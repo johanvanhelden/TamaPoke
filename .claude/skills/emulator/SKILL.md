@@ -45,7 +45,7 @@ tools/emu/tamapoke-emu --wipe --save .dev/tmp/x.nvs --tap 233,145 --tap 233,222 
 python3 -c "from PIL import Image; Image.open('.dev/tmp/shot.ppm').save('.dev/tmp/shot.png')"
 ```
 
-Then view `.dev/tmp/shot.png`. `MS` is game time (scaled by `FAST`). `--tap`, `--swipe X1,Y1,X2,Y2` and `--cmd "<serial line>"` run in command-line order after a 1 s boot, and each settles 600 ms. A tap presses 120 ms; a swipe moves in 10 steps over about 340 ms (the sketch needs more than 80 px along one axis and under 70 px across, in under 800 ms). `--cmd` feeds the line through the same path as stdin (debug commands such as `TESTMON` work); with spaces it needs the binary directly, `make emu-shot` only takes taps and swipes. Delete `.dev/tmp` files afterwards. The first screen on a fresh save is "Choose your starter" (Kanto/Johto/Hoenn at y≈145/222/300), then the starter choice.
+Then view `.dev/tmp/shot.png`. `MS` is game time (scaled by `FAST`). `--tap`, `--swipe X1,Y1,X2,Y2` and `--cmd "<serial line>"` run in command-line order after a 1 s boot, and each settles 600 ms (`--settle <ms>` before a step changes that for the following steps; `--settle 50 ... --shot-ms 0` captures early animation frames). A tap presses 120 ms; a swipe moves in 10 steps over about 340 ms (the sketch needs more than 80 px along one axis and under 70 px across, in under 800 ms). `--cmd` feeds the line through the same path as stdin (debug commands such as `TESTMON` work); with spaces it needs the binary directly, `make emu-shot` only takes taps and swipes (plus `SETTLE=<ms>`). Delete `.dev/tmp` files afterwards. The first screen on a fresh save is "Choose your starter" (Kanto/Johto/Hoenn at y≈145/222/300), then the starter choice.
 
 ## Troubleshooting
 

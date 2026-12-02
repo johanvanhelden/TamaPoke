@@ -36,7 +36,7 @@ Everything runs on the host (WSL2, Ubuntu); there is no Docker. Use the `make` t
 | Validate the Pages build and the local installer build (needs Arduino CLI) | `make web-check` |
 | Validate the GitHub Pages site build (needs Arduino CLI) | `make pages-check` |
 
-- A `PreToolUse` hook (`.claude/hooks/`) denies `gh`, `git push`, `esptool` erase commands and `find /`. When it denies something, take the stated alternative instead of working around it.
+- A `PreToolUse` hook (`.claude/hooks/`) denies `gh` commands that write to GitHub, `git push`, `esptool` erase commands and `find /`. When it denies something, take the stated alternative instead of working around it.
 - Never read or print `.gh-auth/` (a local GitHub login leftover).
 
 ## Validation
@@ -96,7 +96,7 @@ Everything runs on the host (WSL2, Ubuntu); there is no Docker. Use the `make` t
 
 ## Process
 
-- Do not use the `gh` CLI (the hook blocks it). Use plain `git` for local history. The repository is public, so read-only GitHub information (workflow runs, the live installer) can be fetched with plain `curl` from the public API, for example `curl -s "https://api.github.com/repos/johanvanhelden/TamaPoke/actions/runs?per_page=5"` and `https://johanvanhelden.github.io/TamaPoke/build-info.json`. Anything that writes to GitHub needs the developer.
+- Read-only `gh` is fine (`pr view/list/diff/checks`, `run view/list`, `issue view/list`, `release view/list`, `repo view`, `api` GET), and so is plain `curl` on the public API (for example `https://johanvanhelden.github.io/TamaPoke/build-info.json`). Anything that writes to GitHub (creating or merging a PR, comments, releases, `api` writes, pushes) needs the developer's explicit approval; the hook blocks those `gh` commands.
 - Commit only when asked, and never push: the developer reviews and pushes. Write commit messages as [Conventional Commits](https://www.conventionalcommits.org/) with the `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` trailer.
 - Every commit and tag must be signed (the developer's `commit.gpgsign=true` signs `git commit`, but not commits made by plumbing such as `git commit-tree`, and not tags: use `-S` there and `git tag -s`). After rewriting or creating history, check `git log --format='%h %G? %s' main..HEAD`: every line must show `G`. GitHub shows unsigned commits as "Unverified".
 - Keep the history tidy: when two commits are about the same thing and the newest one corrects the one below it, squash them. If either commit is already pushed, ask the developer for confirmation first.

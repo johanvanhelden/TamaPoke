@@ -17,4 +17,6 @@ paths:
 - Use the `deadlineActive`/`deadlineReached` helpers from `time_utils.h` for `millis()` deadlines (wrap-safe).
 - Do not change save keys or struct layouts without a migration test; the pet's save lives in NVS.
 - Debug serial commands (`TESTMON`, `TESTEVO`, ...) exist only in `TAMAPOKE_LOCAL_TEST` builds.
+- A change to `TamaPoke.ino` is done only when the real ESP32 compile passes (`bash tools/build_web_local.sh --check --no-sprites`, or `make build`), not just the native tests and `make emu-build`: the Arduino builder generates prototypes differently from the emulator.
+- Types used in function signatures in `TamaPoke.ino` (structs, enums) belong in a header: the Arduino builder hoists its generated prototypes above any type defined in the `.ino`, which fails with "does not name a type".
 - Read the `firmware-development` skill before building or flashing.

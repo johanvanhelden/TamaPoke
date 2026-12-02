@@ -21,8 +21,9 @@
 
 static I2SClass i2s;
 static bool gReady = false;
-static uint8_t gVol = 100;  // master loudness in percent (NVS "vol"); 0 mutes everything
-static uint8_t gCatVol[VOLCAT_COUNT + 1] = { 100, 100, 100, 100, 100 };  // last = neutral slot for the master test; per-category loudness (NVS vol_pet/vol_ui/vol_game/vol_evt)
+static const uint8_t VOL_DEFAULT = 50;  // new boards start quiet; full volume is loud on the board speaker
+static uint8_t gVol = VOL_DEFAULT;  // master loudness in percent (NVS "vol"); 0 mutes everything
+static uint8_t gCatVol[VOLCAT_COUNT + 1] = { VOLCAT_DEFAULT[0], VOLCAT_DEFAULT[1], VOLCAT_DEFAULT[2], VOLCAT_DEFAULT[3], 100 };  // last = neutral slot for the master test; per-category loudness (NVS vol_pet/vol_ui/vol_game/vol_evt)
 static const char *const CAT_KEYS[VOLCAT_COUNT] = { "vol_pet", "vol_ui", "vol_game", "vol_evt" };
 static uint8_t gPlayCat = VOLCAT_UI;  // category of the sound the audio task is playing
 static QueueHandle_t gQ = nullptr;
@@ -156,9 +157,10 @@ static void audioTask(void *) {
       } else {
         playSpeciesChirp(event.value);
       }
-      // Keep the amp on while more sounds wait, so fast taps do not queue up a warm-up each.
-      if (uxQueueMessagesWaiting(gQ) == 0) {
-        delay(90);  // deja salir la cola del DMA antes de cortar
+      // The amp lingers a moment after a sound (longer than the ~90 ms DMA tail), so taps in a
+      // minigame do not each pay the warm-up, which swallowed short blips on the board.
+      AudioEvent next;
+      if (xQueuePeek(gQ, &next, pdMS_TO_TICKS(SFX_AMP_LINGER_MS)) != pdTRUE) {
         digitalWrite(PA, LOW);                 // apaga el amp entre sonidos (evita siseo)
         ampOn = false;
       }
@@ -182,9 +184,9 @@ void audioBegin() {
 
   Preferences p;
   p.begin("tamapoke", true);
-  gVol = p.getUChar("vol", 100);
+  gVol = p.getUChar("vol", VOL_DEFAULT);
   for (uint8_t c = 0; c < VOLCAT_COUNT; c++) {
-    gCatVol[c] = p.getUChar(CAT_KEYS[c], 100);
+    gCatVol[c] = p.getUChar(CAT_KEYS[c], VOLCAT_DEFAULT[c]);
     if (gCatVol[c] > 100) gCatVol[c] = 100;
   }
   p.end();

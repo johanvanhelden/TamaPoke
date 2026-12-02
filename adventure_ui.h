@@ -236,14 +236,22 @@ inline uint8_t adventureRevealEntries(uint8_t reward, uint8_t bonusOutcome, uint
   return 1;
 }
 
-// Timeline of one opening (ms): the chest sits closed, the lid opens, the item pops up with
-// a small overshoot, then the finished picture holds for a moment. A tap skips it.
+// Timeline of one opening (ms): the chest rattles closed, the lid cracks, swings back on its hinge
+// and settles; the item pops out while the lid is still swinging. A tap skips it.
 #define ADV_REVEAL_CLOSED_MS 350
-#define ADV_REVEAL_OPEN_MS 800
+#define ADV_REVEAL_CRACK_MS 500    // lid front edge lifted a little
+#define ADV_REVEAL_HALF_MS 600     // lid half open, seen from the front
+#define ADV_REVEAL_OPEN_MS 720     // lid upright and the item starts to pop (the pop sound is tied to it)
+#define ADV_REVEAL_SWING_MS 800    // lid leans back to its peak
+#define ADV_REVEAL_SETTLE_MS 950   // lid at rest
 #define ADV_REVEAL_POP_MS 1500
 #define ADV_REVEAL_HOLD_MS 700
 #define ADV_REVEAL_SKIP_AFTER_MS 150
-#define ADV_REVEAL_LID_MAX 4  // lid lift in chest units
+#define ADV_REVEAL_CRACK_DEG 16
+#define ADV_REVEAL_HALF_DEG 45
+#define ADV_REVEAL_UPRIGHT_DEG 90
+#define ADV_REVEAL_LID_PEAK_DEG 110
+#define ADV_REVEAL_LID_REST_DEG 105
 
 enum : uint8_t { ADV_REVEAL_CLOSED = 0, ADV_REVEAL_OPENING, ADV_REVEAL_POP, ADV_REVEAL_SETTLED };
 
@@ -254,11 +262,20 @@ inline uint8_t adventureRevealStage(uint32_t elapsedMs) {
   return ADV_REVEAL_SETTLED;
 }
 
-// Lid lift in chest units: 0 while closed, ADV_REVEAL_LID_MAX once open.
-inline uint8_t adventureRevealLid(uint32_t elapsedMs) {
-  if (elapsedMs <= ADV_REVEAL_CLOSED_MS) return 0;
-  if (elapsedMs >= ADV_REVEAL_OPEN_MS) return ADV_REVEAL_LID_MAX;
-  return (uint8_t)(ADV_REVEAL_LID_MAX * (elapsedMs - ADV_REVEAL_CLOSED_MS) / (ADV_REVEAL_OPEN_MS - ADV_REVEAL_CLOSED_MS));
+// Lid angle in degrees, linear between the keyframes: closed, crack, half open, upright, peak
+// (leaning back), rest.
+inline uint8_t adventureRevealLid(uint32_t t) {
+  static const uint16_t MS[6] = { ADV_REVEAL_CLOSED_MS, ADV_REVEAL_CRACK_MS, ADV_REVEAL_HALF_MS, ADV_REVEAL_OPEN_MS,
+                                  ADV_REVEAL_SWING_MS, ADV_REVEAL_SETTLE_MS };
+  static const uint8_t DEG[6] = { 0, ADV_REVEAL_CRACK_DEG, ADV_REVEAL_HALF_DEG, ADV_REVEAL_UPRIGHT_DEG,
+                                  ADV_REVEAL_LID_PEAK_DEG, ADV_REVEAL_LID_REST_DEG };
+  if (t <= MS[0]) return 0;
+  for (int i = 1; i < 6; i++) {
+    if (t >= MS[i]) continue;
+    int a = DEG[i - 1], b = DEG[i];
+    return (uint8_t)(a + (b - a) * (int)(t - MS[i - 1]) / (MS[i] - MS[i - 1]));
+  }
+  return ADV_REVEAL_LID_REST_DEG;
 }
 
 // Size of the popping item in permille (0 before the pop, a 1150 overshoot, then 1000).
@@ -278,6 +295,17 @@ inline bool adventureRevealSkippable(uint32_t elapsedMs) {
 }
 
 // ---- layout ----
+// Reveal chest geometry for one frame. Lives here because the Arduino builder puts its
+// generated prototypes above any struct defined in the .ino.
+struct ChestPose {
+  int x, y, s;
+  int hy, fy, in, band;  // hinge y, lid front edge y, front inset per side, front band height (px)
+  bool outer;            // the lid still shows its outer (top and front) face
+  int deg;
+  int lh, lt, lk;        // swung-back lid: height above the hinge, top band thickness, top inset per side (px)
+  bool lidFront;         // the lid's front face is still seen above its inner face
+};
+
 struct AdvRect {
   int16_t x, y, w, h;
 };
@@ -286,24 +314,18 @@ inline bool advRectHit(const AdvRect &r, int x, int y) {
   return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
 }
 
-// Badge: a tab nested into the left edge of the round screen. The quad starts off screen (x < 0, so
-// the bezel clips its outer side and it follows the circle) and ends in a sloped inner edge; the top
-// and bottom edges lean about 7 degrees. Vertices in order top-left, top-right, bottom-right,
-// bottom-left. The text runs along the bottom edge's slope (glyphs stay upright); every row is centred on the visible part of the tab
-// (advBadgeCenterX) so the margins to the bezel and to the inner edge stay about equal.
-struct AdvPoint {
-  int16_t x, y;
-};
-static const AdvPoint ADV_BADGE_POLY[4] = { { -20, 86 }, { 108, 102 }, { 90, 194 }, { -20, 180 } };
-#define ADV_BADGE_CY 140          // vertical middle of the tab
-#define ADV_BADGE_ICON_Y 137      // icon / ring / chest centre (radius 19 at most)
-#define ADV_BADGE_TEXT_MID_Y 172  // vertical middle of the text row (size 2: 14 px, size 1: 8 px)
-#define ADV_BADGE_TEXT_MAX_W 66   // widest text drawn (px); size 2 only when it fits, else size 1
+// Badge: an untilted rounded tab nested into the left edge. Its outer side lies off screen (x < 0)
+// and the round bezel hides it, so only the inner corners show. Content is centred on
+// ADV_BADGE_CX with at least ADV_BADGE_MARGIN px to the border.
+static const AdvRect ADV_BADGE_TAB = { -24, 94, 124, 92 };
+#define ADV_BADGE_RADIUS 12
+#define ADV_BADGE_CX 58          // horizontal middle of the content (centre of the part left of the bezel curve)
+#define ADV_BADGE_MARGIN 8
+#define ADV_BADGE_ICON_CY 129    // compass / ring centre
+#define ADV_BADGE_CHEST_Y 110    // chest top-left y (the chest is 42 x 36 at scale 3, x = centre - 21)
+#define ADV_BADGE_TEXT_TOP 158   // top of the text row (size 2: 14 px, size 1: 8 px)
+#define ADV_BADGE_TEXT_MAX_W 64  // widest text drawn (px); size 2 only when it fits, else size 1
 
-// x of the centre of the visible part of the tab at height y (between the bezel and the inner edge).
-inline int advBadgeCenterX(int y) {
-  return 62 - (y - ADV_BADGE_ICON_Y) * 11 / 35;
-}
 // Touch target: the tab plus a margin. While a call-to-action button (evolve, farewell, runaway)
 // is on screen, the lower part is cut off so those buttons (y >= 172) keep their touches.
 static const AdvRect ADV_BADGE_HIT = { 0, 84, 108, 126 };
@@ -315,29 +337,9 @@ inline bool advBadgeHit(int x, int y, bool ctaShown) {
   return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
 }
 
-// Vertical offset of text at x relative to its centre x0: the label follows the slope of the
-// bottom edge (p[3] -> p[2]), rounded to whole pixels.
-inline int advBadgeTextDy(int x, int x0) {
-  const AdvPoint *p = ADV_BADGE_POLY;
-  int dx = p[2].x - p[3].x, dy = p[2].y - p[3].y, n = (x - x0) * dy;
-  return n >= 0 ? (n + dx / 2) / dx : -((-n + dx / 2) / dx);
-}
-
 // Text size for the badge label: 2 when its width fits ADV_BADGE_TEXT_MAX_W, else 1.
 inline uint8_t advBadgeTextSize(int chars) {
   return chars * 12 <= ADV_BADGE_TEXT_MAX_W ? 2 : 1;
-}
-
-// Point inside the convex quad (any winding).
-inline bool advInsidePoly(const AdvPoint *p, int n, int x, int y) {
-  bool pos = false, neg = false;
-  for (int i = 0; i < n; i++) {
-    const AdvPoint &a = p[i], &b = p[(i + 1) % n];
-    long c = (long)(b.x - a.x) * (y - a.y) - (long)(b.y - a.y) * (x - a.x);
-    if (c > 0) pos = true;
-    if (c < 0) neg = true;
-  }
-  return !(pos && neg);
 }
 
 // True when the point lies inside the round panel with the given margin.
@@ -351,7 +353,7 @@ inline bool advInsideCircle(int x, int y, int r) {
 enum : uint8_t { ADV_D_NAME = 0, ADV_D_FINDS, ADV_D_CHIP0, ADV_D_CHIP1, ADV_D_CHIP2, ADV_D_GO, ADV_D_HINT, ADV_D_COUNT };
 static const AdvRect ADV_RECTS_DEST[ADV_D_COUNT] = {
   { 133, 34, 200, 34 },   // place name ribbon
-  { 113, 80, 240, 48 },   // find icons
+  { 93, 80, 280, 48 },    // find icons
   { 66, 142, 104, 60 },   // chips
   { 181, 142, 104, 60 },
   { 296, 142, 104, 60 },
