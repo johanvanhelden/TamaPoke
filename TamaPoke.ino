@@ -50,9 +50,9 @@
 #error "Gen-3 source requires an explicit local-test or release build profile"
 #endif
 #ifdef TAMAPOKE_LOCAL_TEST
-#define FW_VERSION "1.0.2-local"
+#define FW_VERSION "1.1.0-local"
 #elif defined(TAMAPOKE_GEN3_RELEASE)
-#define FW_VERSION "1.0.2"
+#define FW_VERSION "1.1.0"
 #else
 #error "Build profile missing: define TAMAPOKE_LOCAL_TEST or TAMAPOKE_GEN3_RELEASE"
 #endif

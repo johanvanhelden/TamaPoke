@@ -28,6 +28,8 @@ plain version.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-02
+
 ### Changed
 
 - The Pokedex region and filter chips read "REG: ALL" and "SHOW: ALL" by default so the two are told apart. Saves are unchanged.

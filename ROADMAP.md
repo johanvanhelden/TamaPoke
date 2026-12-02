@@ -16,23 +16,22 @@ explicit licence check; ideas are re-implemented.
 - **Synthetic audio only.** No recorded, ROM-derived or game audio (see `AGENTS.md`).
 - **Saves stay compatible within a major version.** Fork 1.0.0 was the one deliberate break (saves were free to be redesigned then); from here on persistence is additive (new NVS keys with safe defaults) and a break needs a MAJOR bump, `SAVE_FORMAT` and a changelog note.
 
-## Where we stand (2026-11-28) and how to continue
+## Where we stand (2026-12-02) and how to continue
 
 Use this section to pick the work up in a fresh session. The plans and reasoning are below; the rules are
 in `AGENTS.md`; `AI_HANDOFF.md` is German history and stays as it is.
 
 **State of the code.**
-- Work is on `feature/liveliness`, ahead of `johan`; check `git status` and `git log johan..HEAD` for the
-  current state. Fork version `1.0.0` (`FW_VERSION` in `TamaPoke.ino`) is unreleased;
-  `CHANGELOG.md` has a `[1.0.0]` section and later entries under `[Unreleased]`. Pushing, merging into
-  `johan` (CI then deploys Pages), tagging `johan-v1.0.0` and any GitHub release are the owner's job.
-- 1.0.0 deliberately breaks saves (`savever` / `SAVE_FORMAT`): the first install needs **Erase device on**,
-  the README, the changelog and the generated installer page say so. Later 1.x versions keep saves.
+- Fork version `1.1.0` (`FW_VERSION` in `TamaPoke.ino`) is prepared on
+  `feature/claude-code-and-review-fixes`: Claude Code tooling, audible short sounds and softer default
+  volume, the redesigned Adventure badge and hinged chest, and a screen-by-screen UI polish. Check
+  `git log johan..HEAD` for the state. Pushing, merging into `johan` (CI then deploys Pages), tagging
+  `johan-v1.1.0` and any GitHub release are the owner's job.
+- Saves stay compatible within 1.x; Erase device stays off (the `savever` gate clears pre-1.0 saves by
+  itself).
 - Everyday loop: `make test`, `make build && make server` (the same page as GitHub Pages, flash with
-  Erase device off after the first 1.0.0 install). After changing `TamaPoke.ino` also run
-  `bash tools/build_pages.sh --check`: the emulator build alone does not catch everything (a missing
-  function prototype once passed the emulator and failed the real compile). `arduino-cli` setup is in
-  the firmware-development skill.
+  Erase device off). After changing `TamaPoke.ino` the real compile must pass too (see
+  `.claude/rules/firmware.md`); `arduino-cli` setup is in the firmware-development skill.
 
 **Confirmed on the board by the owner.** Brightness and volume sliders, fps with the new scenery,
 species chirps and mood sounds, the sound test samples (after the amp lead-in fix), the tilt game
@@ -40,23 +39,25 @@ species chirps and mood sounds, the sound test samples (after the amp lead-in fi
 Adventure hub flow. The owner completed a trip and liked the route, chest, final badge and consistent
 pager navigation; they also liked the power-save explanation and button labels.
 
-**Not explicitly reported yet** (treat as unverified): seeing a claimed Adventure reward in the bag
-on the board, the icon pages of the guide, Lanes, Fishing and Rhythm feel, the Pokedex swipe-close,
+**Confirmed on the board since** (2026-12-02): a claimed Adventure reward shows up in the bag; memo and
+rhythm notes and the close tap are audible.
+
+**Not explicitly reported yet** (treat as unverified): the icon pages of the guide, Lanes, Fishing and Rhythm feel, the Pokedex swipe-close,
 keyboard cancel, graveyard and wild residents on real hardware, heap and PSRAM over a long run
-(`HEALTH`), SD read time on a biome change. The reported missing reward followed a flash with
-**Erase device on**, which erased the bag; a headless emulator trip placed its reward in the bag.
+(`HEALTH`), SD read time on a biome change.
 
 **Known loose ends.**
 - Dead code left after Adventure phase 1: strings `S_EXPEDITION`, `S_EXP_HUD_*`, `S_INVENTORY`,
   `S_EXP_IN_FMT`, `S_STEPS`, and `Pet::expeditionHudState` with its tests.
 - The find icons on the destination pages omit training tokens for coast and forest, although a token can
   roll anywhere (training-chance roll) and the walk bonus can be a token.
-- The Medals card has chips partly clipped by the round bezel; this predates the shared pager.
 - Non-English languages are best effort and have not been layout-reviewed (policy in `AGENTS.md`).
 - Open UI items are listed under "Navigation and UX sweep".
 
-**Suggested order.** (1) Finish phase 1 checks, especially claiming a reward and seeing it in the bag
-on the board; address the two Adventure loose ends above. (2) Adventure phase 2: the story while away,
+**Suggested order.** (1) Address the two Adventure loose ends above. (1b) A Battle module: wild battle
+and training are buried on the fifth swipe-up card; the owner wants them as reachable as Adventure
+(proposal: a tab on the right edge mirroring the Adventure badge, with a hub page; sketch first).
+(2) Adventure phase 2: the story while away,
 type fit and provisions. (3) Phase 3: treasures, the 24 gym badges (generator script and attribution
 first) and new destinations. (4) The jukebox with the briefs and unlocks below, then music in Rhythm
 tap. (5) The garden. (6) Phase 4 and pruning the older minigames. Other hardware checks remain open
