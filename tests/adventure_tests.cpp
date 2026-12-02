@@ -221,67 +221,31 @@ static void testTouchTargetsAreLargeEnough() {
   EXPECT_TRUE(ADV_NAV_PREV.h >= 44 && ADV_NAV_CLOSE.h >= 44 && ADV_NAV_NEXT.h >= 44);
 }
 
-static bool rectInsidePoly(int x, int y, int w, int h) {
-  const AdvPoint *p = ADV_BADGE_POLY;
-  return advInsidePoly(p, 4, x, y) && advInsidePoly(p, 4, x + w, y) &&
-         advInsidePoly(p, 4, x, y + h) && advInsidePoly(p, 4, x + w, y + h);
-}
-
 static void testBadgeSitsClearOfTheOtherMainScreenElements() {
-  const AdvPoint *p = ADV_BADGE_POLY;
-  int minX = 999, maxX = -1, minY = 999, maxY = -1;
-  for (int i = 0; i < 4; i++) {
-    if (p[i].x < minX) minX = p[i].x;
-    if (p[i].x > maxX) maxX = p[i].x;
-    if (p[i].y < minY) minY = p[i].y;
-    if (p[i].y > maxY) maxY = p[i].y;
-  }
-  // content: every row is centred on the slanted centre line, with equal margins left and right
-  const int iy = ADV_BADGE_ICON_Y, ix = advBadgeCenterX(iy), ty = ADV_BADGE_TEXT_MID_Y, tx = advBadgeCenterX(ty);
-  static const int8_t RING[8][2] = { { 19, 0 }, { 13, 13 }, { 0, 19 }, { -13, 13 }, { -19, 0 }, { -13, -13 }, { 0, -19 }, { 13, -13 } };
-  for (int i = 0; i < 8; i++) {  // the progress ring (radius 19) is fully on the panel and the screen
-    EXPECT_TRUE(advInsidePoly(p, 4, ix + RING[i][0], iy + RING[i][1]));
-    EXPECT_TRUE(advInsideCircle(ix + RING[i][0], iy + RING[i][1], 228));
-  }
-  const int tw = ADV_BADGE_TEXT_MAX_W;  // widest size-2 text
-  EXPECT_TRUE(rectInsidePoly(tx - tw / 2, ty - 7, tw, 14));
-  EXPECT_TRUE(rectInside({ (int16_t)(tx - tw / 2), (int16_t)(ty - 7), (int16_t)tw, 14 }, 228));
-  // sloped text: the corner glyph boxes of the widest label stay inside the tab and the screen
-  for (int sgn = -1; sgn <= 1; sgn += 2) {
-    int gx = tx + sgn * (tw / 2 - 6), dy = advBadgeTextDy(gx, tx);
-    EXPECT_TRUE(rectInsidePoly(gx - 6, ty + dy - 7, 12, 14));
-    EXPECT_TRUE(rectInside({ (int16_t)(gx - 6), (int16_t)(ty + dy - 7), 12, 14 }, 228));
-  }
-  EXPECT_EQ(advBadgeTextDy(tx, tx), 0);
-  EXPECT_TRUE(advBadgeTextDy(tx + 40, tx) > 0 && advBadgeTextDy(tx - 40, tx) < 0);
-  EXPECT_EQ(advBadgeTextDy(tx + 40, tx), -advBadgeTextDy(tx - 40, tx));
-  const int idleW = 9 * 7;  // "ADVENTURE" at size 1, with space between bold glyphs
-  EXPECT_TRUE(rectInsidePoly(tx - idleW / 2, ty - 4 + advBadgeTextDy(tx - idleW / 2, tx), 7, 9));
-  EXPECT_TRUE(rectInsidePoly(tx + idleW / 2 - 7, ty - 4 + advBadgeTextDy(tx + idleW / 2, tx), 7, 9));
-  EXPECT_TRUE(rectInsidePoly(ix - 21, iy - 13 - 3, 42, 36 + 3));  // chest with its hop
-  EXPECT_TRUE(rectInside({ (int16_t)(ix - 21), (int16_t)(iy - 16), 42, 39 }, 228));
-  // anchored: the outer corners lie off screen (the bezel clips them) and the inner side stays on screen
-  EXPECT_TRUE(p[0].x < 0 && p[3].x < 0 && p[1].x > 0 && p[2].x > 0);
-  EXPECT_TRUE(advInsideCircle(p[1].x, p[1].y, 232) && advInsideCircle(p[2].x, p[2].y, 232));
-  // roughly even margins: the gap to the bezel and the gap to the inner edge differ by at most 6 px on every content row
-  for (int y = 120; y <= 180; y += 20) {
-    int cx = advBadgeCenterX(y), l = 0, r = 0;
-    while (advInsideCircle(cx - l - 1, y, 233)) l++;
-    while (advInsidePoly(p, 4, cx + r + 1, y)) r++;
-    EXPECT_TRUE(l - r <= 6 && r - l <= 6);
-  }
+  const AdvRect &t = ADV_BADGE_TAB;
+  // untilted tab: the outer side is off screen (the bezel hides it), the inner side is on screen
+  EXPECT_TRUE(t.x < 0 && t.x + t.w > 60 && t.x + t.w <= 110);
+  EXPECT_TRUE(advInsideCircle(t.x + t.w, t.y, 232) && advInsideCircle(t.x + t.w, t.y + t.h, 232));
+  // content (widest ring/text/chest block) keeps the margin to the border and stays inside the round screen
+  const int cx = ADV_BADGE_CX, right = t.x + t.w - 2 - ADV_BADGE_MARGIN, bottom = t.y + t.h - 2 - ADV_BADGE_MARGIN;
+  const int textW = 5 * 12 - 2;  // "14:58" at size 2, the widest text
+  EXPECT_TRUE(cx + textW / 2 <= right && cx + 21 <= right);  // text and the 42 px wide chest
+  EXPECT_TRUE(ADV_BADGE_TEXT_TOP + 14 <= bottom);
+  EXPECT_TRUE(ADV_BADGE_ICON_CY - 19 >= t.y + 2 + ADV_BADGE_MARGIN);  // ring
+  EXPECT_TRUE(ADV_BADGE_CHEST_Y + 36 <= ADV_BADGE_TEXT_TOP && ADV_BADGE_CHEST_Y + 3 >= t.y + 2 + ADV_BADGE_MARGIN);
+  EXPECT_TRUE(advInsideCircle(cx - textW / 2, ADV_BADGE_TEXT_TOP + 14, 228));
+  EXPECT_TRUE(advInsideCircle(cx - 19, ADV_BADGE_ICON_CY - 14, 228));
   EXPECT_EQ(advBadgeTextSize(5), 2);   // 12:34
   EXPECT_EQ(advBadgeTextSize(9), 1);   // ADVENTURE
   EXPECT_EQ(advBadgeTextSize(6), 1);   // READY!
   // clearances
   const AdvRect battery = { 219, 12, 30, 12 };
   const AdvRect nameRow = { 0, 52, 466, 21 };  // drawHeader name (text size 3)
-  EXPECT_TRUE(minY > nameRow.y + nameRow.h);
-  EXPECT_TRUE(minY > battery.y + battery.h);
+  EXPECT_TRUE(t.y > nameRow.y + nameRow.h);
+  EXPECT_TRUE(t.y > battery.y + battery.h);
   const AdvRect leftChevron = { 6, 190, 12, 20 };  // Pokedex hint at the left edge
-  EXPECT_TRUE(maxY < 233 && !advInsidePoly(p, 4, leftChevron.x, leftChevron.y) && !advInsidePoly(p, 4, leftChevron.x + leftChevron.w, leftChevron.y));
-  EXPECT_TRUE(maxY < 240);  // poop row starts at y 244
-  EXPECT_TRUE(maxY < 200);  // above the poop row and below the chevron
+  EXPECT_TRUE(t.y + t.h < leftChevron.y);
+  EXPECT_TRUE(t.y + t.h < 240);  // poop row starts at y 244
   // touch target: large, on the screen, clear of the pet zone (x > 110) and of the CTA buttons
   EXPECT_TRUE(ADV_BADGE_HIT.w >= 90 && ADV_BADGE_HIT.h >= 90 && ADV_BADGE_HIT_CTA_H >= 80);
   EXPECT_TRUE(ADV_BADGE_HIT.x >= 0 && ADV_BADGE_HIT.x + ADV_BADGE_HIT.w <= 110);
@@ -290,7 +254,7 @@ static void testBadgeSitsClearOfTheOtherMainScreenElements() {
   EXPECT_TRUE(advBadgeHit(60, 100, true));
   EXPECT_TRUE(ADV_BADGE_HIT.y + ADV_BADGE_HIT_CTA_H <= 172);
   EXPECT_TRUE(!advBadgeHit(150, 140, false));
-  EXPECT_TRUE(advInsidePoly(p, 4, 60, 140) && !advInsidePoly(p, 4, 160, 140));
+  EXPECT_TRUE(ADV_BADGE_HIT.y <= t.y && ADV_BADGE_HIT.y + ADV_BADGE_HIT.h >= t.y + t.h);
 }
 
 static void testSceneFollowsTheDestinationUntilClaimed() {
@@ -401,23 +365,27 @@ static void testRevealTimeline() {
   EXPECT_EQ(adventureRevealStage(0), ADV_REVEAL_CLOSED);
   EXPECT_EQ(adventureRevealStage(349), ADV_REVEAL_CLOSED);
   EXPECT_EQ(adventureRevealStage(350), ADV_REVEAL_OPENING);
-  EXPECT_EQ(adventureRevealStage(800), ADV_REVEAL_POP);
+  EXPECT_EQ(adventureRevealStage(ADV_REVEAL_OPEN_MS), ADV_REVEAL_POP);
   EXPECT_EQ(adventureRevealStage(1500), ADV_REVEAL_SETTLED);
   EXPECT_EQ(adventureRevealLid(0), 0);
-  EXPECT_EQ(adventureRevealLid(350), 0);   // closed until the lid starts to move
-  EXPECT_EQ(adventureRevealLid(800), ADV_REVEAL_LID_MAX);
-  EXPECT_EQ(adventureRevealLid(5000), ADV_REVEAL_LID_MAX);
-  uint8_t last = 0;
-  bool monotonic = true;
-  for (uint32_t t = 0; t <= 900; t += 10) {
-    uint8_t lid = adventureRevealLid(t);
-    if (lid < last) monotonic = false;
-    last = lid;
+  EXPECT_EQ(adventureRevealLid(350), 0);  // closed until the lid starts to move
+  EXPECT_TRUE(adventureRevealLid(499) >= ADV_REVEAL_CRACK_DEG - 1 && adventureRevealLid(499) < ADV_REVEAL_CRACK_DEG);
+  EXPECT_EQ(adventureRevealLid(ADV_REVEAL_HALF_MS), ADV_REVEAL_HALF_DEG);
+  EXPECT_EQ(adventureRevealLid(ADV_REVEAL_OPEN_MS), ADV_REVEAL_UPRIGHT_DEG);  // upright when the item starts to pop
+  EXPECT_EQ(adventureRevealLid(ADV_REVEAL_SWING_MS), ADV_REVEAL_LID_PEAK_DEG);
+  EXPECT_EQ(adventureRevealLid(950), ADV_REVEAL_LID_REST_DEG);
+  EXPECT_EQ(adventureRevealLid(5000), ADV_REVEAL_LID_REST_DEG);
+  bool smooth = true;
+  for (uint32_t t = 10; t <= 1200; t += 10) {
+    int d = (int)adventureRevealLid(t) - (int)adventureRevealLid(t - 10);
+    if (t <= ADV_REVEAL_SWING_MS ? d < 0 : d > 0) smooth = false;  // opens monotonically, then settles back
+    if (d > 8 || d < -8) smooth = false;                         // no jump between frames
   }
-  EXPECT_TRUE(monotonic);
-  EXPECT_EQ(adventureRevealPop(799), 0);   // nothing pops before the lid is open
-  EXPECT_EQ(adventureRevealPop(1200), 1150);  // overshoot
-  EXPECT_EQ(adventureRevealPop(1500), 1000);
+  EXPECT_TRUE(smooth);
+  EXPECT_EQ(adventureRevealPop(ADV_REVEAL_OPEN_MS - 1), 0);  // nothing pops before the lid has swung open
+  EXPECT_TRUE(adventureRevealPop(ADV_REVEAL_OPEN_MS) == 0 && adventureRevealPop(ADV_REVEAL_OPEN_MS + 50) > 0);
+  EXPECT_EQ(adventureRevealPop(ADV_REVEAL_OPEN_MS + 400), 1150);  // overshoot
+  EXPECT_EQ(adventureRevealPop(ADV_REVEAL_OPEN_MS + 800), 1000);
   EXPECT_EQ(adventureRevealPop(9000), 1000);
   EXPECT_TRUE(!adventureRevealSkippable(100) && adventureRevealSkippable(150));
   EXPECT_TRUE(!adventureRevealDone(2199) && adventureRevealDone(2200));

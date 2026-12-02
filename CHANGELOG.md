@@ -30,10 +30,13 @@ plain version.
 
 ### Changed
 
+- The Pokedex region and filter chips read "REG: ALL" and "SHOW: ALL" by default so the two are told apart. Saves are unchanged.
+- The Adventure badge is a tidy tab that follows day and night (cream by day, navy at night) instead of a tilted translucent panel, and the reward chest now opens on a hinge with a glowing mouth before the item rises out. Saves are unchanged.
 - Sound starts at 50 % master volume instead of 100 % on a new board or after a fresh start. A board whose volume was never changed in Settings also drops to 50 %; a volume you set yourself is kept. Saves are unchanged.
 - Short sounds are audible again on the board: the close tap and the memo and rhythm notes were swallowed while the amplifier warmed up. The warm-up silence is longer, and the amplifier stays on for a moment after a sound, so fast taps neither lag nor pay the warm-up again; a full sound queue drops the new sound instead of briefly stalling the screen. Which sounds play and their loudness are unchanged. Saves are unchanged.
 - Installing 1.0.0 or later over an older save no longer asks for Erase device: the firmware already starts a fresh pet by itself. README and the 1.0.0 compatibility note say so. Docs only.
 - A pet that is ready for a second evolution right after the first no longer shows the EVOLVE button over the evolution animation; the offer appears once the animation ends. Saves are unchanged.
+- UI polish from a screen-by-screen review: the sun and moon sit right of the title, the title has a dark outline, secondary text is darker, the battle header and HP bars sit inside the circle with fixed-size names, minigames get a standard X button (60x28) at the top left, the Pokedex filters are two big tap-to-cycle chips, and the Medals, Box, Adventure, egg, evolve, region and volume screens are tidied (the emote bubble keeps clear of the Adventure tab). Saves are unchanged.
 - Agent tooling moved from GitHub Copilot to Claude Code (`CLAUDE.md`, `.claude/`), CI runs `make validate` (native tests, hook tests, docs check) and only the deploy job gets Pages write rights, and the minigames are named in code instead of numbered. Saves are unchanged.
 
 ## [1.0.2] - 2026-11-28

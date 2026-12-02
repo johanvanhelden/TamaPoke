@@ -352,10 +352,10 @@ uint8_t starterRegion = 0xFF;  // se elige en cada arranque si el starter sigue 
 #define STARTER_BACK_HIT_Y 348
 #define STARTER_BACK_HIT_W 180
 // boton-CTA de evolucion (centrado, mitad de pantalla)
-#define EVO_BTN_W 256
-#define EVO_BTN_H 64
+#define EVO_BTN_W 210  // above the pet's head and clear of the adventure tab (x < 100)
+#define EVO_BTN_H 44
 #define EVO_BTN_X (CX - EVO_BTN_W / 2)
-#define EVO_BTN_Y 172
+#define EVO_BTN_Y 112
 // boton-CTA de despedida (mas ancho: lleva el nombre + frase)
 #define FAR_BTN_W 408
 #define FAR_BTN_H 58
@@ -1131,7 +1131,7 @@ void handleTouch() {
   if (sackOpen) {
     if (pressed && !wasPressed) {
       lastInteract = millis();
-      if (gameCloseHit(y)) sackOpen = false;  // tap the top strip (chip) = leave
+      if (gameCloseHit(x, y)) sackOpen = false;  // tap the close chip = leave
       else if (sackOverUntil) {  // result screen: a tap ends it after the short protection
         if (gameResultSkippable(millis(), sackOverUntil, SACK_RESULT_MS, GAME_RESULT_PROTECT_MS)) sackOverUntil = millis();
       } else sackTap();
@@ -1162,7 +1162,7 @@ void handleTouch() {
     } else if (!swallowGesture && gameOpen && (gameMode == GAMEMODE_FISH || gameMode == GAMEMODE_RHYTHM)) {
       gameTap(x, y);         // fishing / rhythm: the timing counts from the touch, not the release
       swallowGesture = true;
-    } else if (!swallowGesture && gameOpen && gameMode == GAMEMODE_TILT && !gameCloseHit(y)) {
+    } else if (!swallowGesture && gameOpen && gameMode == GAMEMODE_TILT && !gameCloseHit(x, y)) {
       tiltTouchOn = true;    // tilt: a finger on the plate steers when there is no IMU
       tiltTouchX = x;
       tiltTouchY = y;
@@ -1439,7 +1439,7 @@ void onTap(int16_t x, int16_t y) {
       }
     }
     else if (cardPage == 3) {
-      if (x >= 170 && x <= 296 && y >= 84 && y <= 120) {
+      if (x >= 165 && x <= 301 && y >= 80 && y <= 118) {
         boxSort = (boxSort + 1) % 3;
         boxPage = 0;
         cardDirty = true;
@@ -1655,7 +1655,9 @@ uint16_t inkColor() { return gNight ? UI_INK_NIGHT : UI_INK; }
 // ---------- escena de fondo: bioma del tipo + hora real del RTC ----------
 
 #define C565(r, g, b) ((uint16_t)((((r) >> 3) << 11) | (((g) >> 2) << 5) | ((b) >> 3)))
-#define HORIZON 232  // linea donde el cielo se encuentra con el suelo
+#define HORIZON 232
+#define SKY_BODY_X 402  // sun and moon: right of the title, which can run to x=386
+#define SKY_BODY_Y 114  // linea donde el cielo se encuentra con el suelo
 
 uint16_t lerp565(uint16_t a, uint16_t b, int i, int n) {
   if (n <= 0) return a;
@@ -1669,17 +1671,11 @@ void flushStampedFrame() {
   gfx->flush();
 }
 
-// Small, subtle close chip at the top centre of the minigames and the sack; the tap area is
-// the whole top strip (gameCloseHit, nav_ui.h), the chip only shows where it is.
+// Standard X button (same look as the pager's) at the top left of the minigames and the sack,
+// left of the score; gameCloseHit (nav_ui.h) is this rect plus slack.
 void drawGameCloseChip() {
-  bool night = sceneHour() < 6 || sceneHour() >= 20;
-  uint16_t col = lerp565(night ? UI_INK_NIGHT : UI_INK, night ? UI_BG_NIGHT : UI_BG_DAY, 7, 16);
-  gfx->drawRoundRect(GAME_CLOSE_CHIP_X, GAME_CLOSE_CHIP_Y, GAME_CLOSE_CHIP_W, GAME_CLOSE_CHIP_H, 6, col);
-  int cx = GAME_CLOSE_CHIP_X + GAME_CLOSE_CHIP_W / 2, cy = GAME_CLOSE_CHIP_Y + GAME_CLOSE_CHIP_H / 2;
-  gfx->drawLine(cx - 5, cy - 4, cx + 5, cy + 4, col);
-  gfx->drawLine(cx - 5, cy + 4, cx + 5, cy - 4, col);
-  gfx->drawLine(cx - 4, cy - 4, cx + 6, cy + 4, col);
-  gfx->drawLine(cx - 4, cy + 4, cx + 6, cy - 4, col);
+  drawSettingsCell(GAME_CLOSE_CHIP_X, GAME_CLOSE_CHIP_Y, GAME_CLOSE_CHIP_W, GAME_CLOSE_CHIP_H, UI_WHITE);
+  drawSettingsLabel(GAME_CLOSE_CHIP_X, GAME_CLOSE_CHIP_Y, GAME_CLOSE_CHIP_W, GAME_CLOSE_CHIP_H, "X", 3, UI_INK);
 }
 
 // Thin, low-contrast chevrons that show where a swipe works (see nav_ui.h). Static, drawn
@@ -1939,19 +1935,19 @@ void drawScene(uint8_t biome, uint32_t now, bool night) {
   // sol o luna
   if (night) {
     drawStars(now);
-    uint16_t halo = lerp565(lerp565(top, bot, 78, HORIZON), C565(0xe8, 0xee, 0xf5), 2 + sway(now, 5000, 1), 16);
-    gfx->fillCircle(360, 78, 38, halo);
-    gfx->fillCircle(360, 78, 24, C565(0xe8, 0xee, 0xf5));
-    gfx->fillCircle(370, 72, 22, halo);  // crescent cut-out
+    uint16_t halo = lerp565(lerp565(top, bot, SKY_BODY_Y, HORIZON), C565(0xe8, 0xee, 0xf5), 2 + sway(now, 5000, 1), 16);
+    gfx->fillCircle(SKY_BODY_X, SKY_BODY_Y, 34, halo);
+    gfx->fillCircle(SKY_BODY_X, SKY_BODY_Y, 24, C565(0xe8, 0xee, 0xf5));
+    gfx->fillCircle(SKY_BODY_X + 10, SKY_BODY_Y - 6, 22, halo);  // crescent cut-out
   } else if (h < 18 && biome == 6) {  // pale moon behind dim clouds instead of the sun
-    uint16_t halo = lerp565(lerp565(top, bot, 84, HORIZON), C565(0xe8, 0xee, 0xf5), 3 + sway(now, 5000, 1), 16);
-    gfx->fillCircle(360, 84, 38, halo);
-    gfx->fillCircle(360, 84, 24, C565(0xd8, 0xdc, 0xea));
+    uint16_t halo = lerp565(lerp565(top, bot, SKY_BODY_Y, HORIZON), C565(0xe8, 0xee, 0xf5), 3 + sway(now, 5000, 1), 16);
+    gfx->fillCircle(SKY_BODY_X, SKY_BODY_Y, 34, halo);
+    gfx->fillCircle(SKY_BODY_X, SKY_BODY_Y, 24, C565(0xd8, 0xdc, 0xea));
     drawClouds(now, C565(0x74, 0x6e, 0x90));
   } else if (h < 18) {
     uint16_t sun = h < 8 ? C565(0xff, 0xd9, 0x8a) : C565(0xff, 0xe7, 0x9f);
-    drawSunRays(360, 84, now, lerp565(top, bot, 84, HORIZON), sun);
-    gfx->fillCircle(360, 84, 26, sun);
+    drawSunRays(SKY_BODY_X, SKY_BODY_Y, now, lerp565(top, bot, SKY_BODY_Y, HORIZON), sun);
+    gfx->fillCircle(SKY_BODY_X, SKY_BODY_Y, 26, sun);
     drawClouds(now, C565(0xff, 0xff, 0xff));
   } else {
     int pulse = sway(now, 4200, 2);
@@ -2085,25 +2081,33 @@ void drawScene(uint8_t biome, uint32_t now, bool night) {
   }
 }
 
+// Two-line standard (size 3) prompt: split at the last space so the long English strings fit the circle.
+static void drawStarterPrompt(const char *t) {
+  char l1[24], l2[24];
+  const char *sp = strrchr(t, ' ');
+  size_t n = sp ? (size_t)(sp - t) : strlen(t);
+  if (n >= sizeof(l1)) n = sizeof(l1) - 1;
+  memcpy(l1, t, n); l1[n] = 0;
+  snprintf(l2, sizeof(l2), "%s", sp ? sp + 1 : "");
+  gfx->setTextColor(UI_INK);
+  gfx->setTextSize(3);
+  gfx->setCursor(CX - (int)strlen(l1) * 9, 34);
+  gfx->print(l1);
+  gfx->setCursor(CX - (int)strlen(l2) * 9, 62);
+  gfx->print(l2);
+}
+
 // primera partida: elige inicial entre Bulbasaur / Charmander / Squirtle
 void renderStarterRegionSelect() {
   if (!starterDirty) { perfRenderSkipCount++; return; }
   starterDirty = false;
   gfx->fillScreen(UI_BG_DAY);
   const char *t = T(S_CHOOSE_REGION);
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(2);
-  gfx->setCursor(CX - strlen(t) * 6, 68);
-  gfx->print(t);
+  drawStarterPrompt(t);
   for (uint8_t i = 0; i < 3; i++) {
     int ry = STARTER_ROW_Y + i * (STARTER_ROW_H + STARTER_ROW_GAP);
-    gfx->fillRoundRect(70, ry, 326, STARTER_ROW_H, 14, lerp565(UI_BAR_OK, UI_WHITE, 6, 8));
-    gfx->drawRoundRect(70, ry, 326, STARTER_ROW_H, 14, UI_BAR_OK);
-    gfx->setTextColor(UI_INK);
-    gfx->setTextSize(3);
-    const char *label = T(STARTER_REGION_LABELS[i]);
-    gfx->setCursor(CX - strlen(label) * 9, ry + 24);
-    gfx->print(label);
+    drawSettingsCell(70, ry, 326, STARTER_ROW_H, UI_BAR_OK);
+    drawSettingsLabel(70, ry, 326, STARTER_ROW_H, T(STARTER_REGION_LABELS[i]), 3, UI_BG_DAY);
   }
   flushStampedFrame();
 }
@@ -2113,10 +2117,7 @@ void renderStarterSelect() {
   starterDirty = false;
   gfx->fillScreen(UI_BG_DAY);
   const char *t = T(S_CHOOSE_STARTER);
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(2);
-  gfx->setCursor(CX - strlen(t) * 6, 68);
-  gfx->print(t);
+  drawStarterPrompt(t);
   for (int i = 0; i < 3; i++) {
     int16_t d = STARTER_DEX[starterRegion][i];
     const DexEntry &de = DEX_TBL[d];
@@ -2222,10 +2223,9 @@ void render() {
     char reg[24];
     snprintf(reg, sizeof(reg), T(S_POKEDEX_FMT), pet.registeredCount(), DEX_COUNT);
     gfx->fillRect(0, 312, 466, 154, gNight ? UI_BG_NIGHT : UI_BG_DAY);
-    gfx->setTextColor(inkColor());
-    gfx->setTextSize(2);
-    gfx->setCursor(CX - strlen(reg) * 6, 348);
-    gfx->print(reg);
+    gfx->fillRoundRect(CX - 110, 340, 220, 44, 12, UI_WHITE);
+    gfx->drawRoundRect(CX - 110, 340, 220, 44, 12, UI_INK);
+    drawSettingsLabel(CX - 110, 340, 220, 44, reg, 2, UI_INK);
   } else {
     const DexEntry &d = DEX_TBL[pet.speciesId];
     char name[28];
@@ -2564,7 +2564,7 @@ void gameTap(int16_t x, int16_t y) {
     return;
   }
   if (gameMode == GAMEMODE_TILT) {
-    if (!gameOverUntil && gameCloseHit(y)) { gameOpen = false; sfxPlay(SFX_TAP); }  // the plate itself is steered by tilt or drag
+    if (!gameOverUntil && gameCloseHit(x, y)) { gameOpen = false; sfxPlay(SFX_TAP); }  // the plate itself is steered by tilt or drag
     return;
   }
   if (gameMode == GAMEMODE_RHYTHM) {
@@ -2596,7 +2596,7 @@ void gameTap(int16_t x, int16_t y) {
     return;
   }
   if (gameOverUntil) return;
-  if (gameCloseHit(y)) {  // top strip (chip) = leave without a reward
+  if (gameCloseHit(x, y)) {  // top strip (chip) = leave without a reward
     gameOpen = false;
     sfxPlay(SFX_TAP);
     return;
@@ -2632,7 +2632,7 @@ void finishCatchGame() {
 
 void catchTap(int16_t x, int16_t y) {
   if (gameOverUntil) return;
-  if (gameCloseHit(y)) { gameOpen = false; sfxPlay(SFX_TAP); return; }
+  if (gameCloseHit(x, y)) { gameOpen = false; sfxPlay(SFX_TAP); return; }
   int dx = x - catchX, dy = y - catchY;
   if (dx * dx + dy * dy <= 52 * 52) {
     gameScore++;
@@ -2672,7 +2672,7 @@ void memoPadSound(uint8_t pad) {
 
 void memoTap(int16_t x, int16_t y) {
   if (gameOverUntil) return;
-  if (gameCloseHit(y)) { gameOpen = false; sfxPlay(SFX_TAP); return; }
+  if (gameCloseHit(x, y)) { gameOpen = false; sfxPlay(SFX_TAP); return; }
   if (memoShowing || memoFailUntil || deadlineActive(millis(), memoTurnUntil)) return;
   int pad = memoPadAt(x, y);
   if (pad < 0) return;
@@ -2706,7 +2706,7 @@ void finishCleanGame() {
 
 void cleanTap(int16_t x, int16_t y) {
   if (gameOverUntil) return;
-  if (gameCloseHit(y)) { gameOpen = false; sfxPlay(SFX_TAP); return; }
+  if (gameCloseHit(x, y)) { gameOpen = false; sfxPlay(SFX_TAP); return; }
   for (uint8_t i = 0; i < 4; i++) {
     if (!cleanAlive[i]) continue;
     int dx = x - cleanX[i], dy = y - cleanY[i];
@@ -2734,7 +2734,7 @@ void finishTypeGame() {
 
 void typeTap(int16_t x, int16_t y) {
   if (gameOverUntil) return;
-  if (gameCloseHit(y)) { gameOpen = false; sfxPlay(SFX_TAP); return; }
+  if (gameCloseHit(x, y)) { gameOpen = false; sfxPlay(SFX_TAP); return; }
   int idx = -1;
   for (int i = 0; i < 3; i++) {
     int by = 210 + i * 60;
@@ -2765,7 +2765,7 @@ void finishLanesGame() {
 
 void lanesTap(int16_t x, int16_t y) {
   if (gameOverUntil) return;
-  if (gameCloseHit(y)) { gameOpen = false; sfxPlay(SFX_TAP); return; }
+  if (gameCloseHit(x, y)) { gameOpen = false; sfxPlay(SFX_TAP); return; }
   uint8_t lane = x < 183 ? 0 : (x < 283 ? 1 : 2);
   if (lane == lanes.lane) {
     if (lanesShield(lanes)) sfxPlay(SFX_MEMO_STEP);
@@ -2925,7 +2925,7 @@ bool fishAdvance() {
 
 void fishGameTap(int16_t x, int16_t y) {
   if (gameOverUntil) return;
-  if (gameCloseHit(y)) { gameOpen = false; sfxPlay(SFX_TAP); return; }
+  if (gameCloseHit(x, y)) { gameOpen = false; sfxPlay(SFX_TAP); return; }
   fishAdvance();
   uint8_t before = fish.phase;
   fishTap(fish);
@@ -3148,7 +3148,7 @@ void finishRhythmGame() {
 // The judgement uses the time of the touch event, not the frame time.
 void rhythmGameTap(int16_t x, int16_t y) {
   if (gameOverUntil) return;
-  if (gameCloseHit(y)) { gameOpen = false; sfxPlay(SFX_TAP); return; }
+  if (gameCloseHit(x, y)) { gameOpen = false; sfxPlay(SFX_TAP); return; }
   uint8_t lane = x < 183 ? 0 : (x < 283 ? 1 : 2);
   uint8_t j = rhythmTap(rhythm, lane, millis() - rhythmStartMs);
   if (j != RHY_NONE) sfxPlay((uint8_t)(SFX_MEMO_PAD_0 + lane));
@@ -3443,9 +3443,9 @@ void renderCatchGame() {
   snprintf(score, sizeof(score), T(S_SCORE_FMT), gameScore);
   snprintf(rec, sizeof(rec), T(S_REC_FMT), pet.catchHi);
   gfx->setTextSize(2);
-  gfx->setCursor(50, 78);
+  gfx->setCursor(50, 84);
   gfx->print(score);
-  gfx->setCursor(294, 78);
+  gfx->setCursor(294, 84);
   gfx->print(rec);
   for (int i = 0; i < 3; i++) {
     if (i < 3 - gameMisses) gfx->fillCircle(180 + i * 28, 104, 6, UI_BAR_BAD);
@@ -3573,9 +3573,9 @@ void renderCleanGame() {
   snprintf(score, sizeof(score), T(S_SCORE_FMT), gameScore);
   snprintf(rec, sizeof(rec), T(S_REC_FMT), pet.cleanHi);
   gfx->setTextSize(2);
-  gfx->setCursor(50, 78);
+  gfx->setCursor(50, 84);
   gfx->print(score);
-  gfx->setCursor(294, 78);
+  gfx->setCursor(294, 84);
   gfx->print(rec);
   for (int i = 0; i < 3; i++) {
     if (i < 3 - gameMisses) gfx->fillCircle(180 + i * 28, 104, 6, UI_BAR_BAD);
@@ -3624,9 +3624,9 @@ void renderTypeGame() {
   snprintf(score, sizeof(score), T(S_SCORE_FMT), gameScore);
   snprintf(rec, sizeof(rec), T(S_REC_FMT), pet.typeHi);
   gfx->setTextSize(2);
-  gfx->setCursor(50, 78);
+  gfx->setCursor(50, 84);
   gfx->print(score);
-  gfx->setCursor(294, 78);
+  gfx->setCursor(294, 84);
   gfx->print(rec);
   for (int i = 0; i < 3; i++) {
     if (i < 3 - gameMisses) gfx->fillCircle(180 + i * 28, 104, 6, UI_BAR_BAD);
@@ -4095,7 +4095,7 @@ void battleTap(int16_t x, int16_t y) {
     sfxPlay(SFX_TAP);
     return;
   }
-  if (x >= 184 && x <= 282 && y >= 100 && y <= 136) {
+  if (battleRunHit(x, y)) {
     closeBattle();
     sfxPlay(SFX_TAP);
     return;
@@ -4113,7 +4113,7 @@ void battleTap(int16_t x, int16_t y) {
 
 void drawBattleHpBar(int x, int y, uint16_t cur, uint16_t maxHp, uint16_t color) {
   if (maxHp == 0) maxHp = 1;
-  int w = 150;
+  int w = BATTLE_COL_W;
   int fw = (int)((uint32_t)cur * w / maxHp);
   if (fw > w) fw = w;
   gfx->fillRoundRect(x, y, w, 14, 4, UI_TRACK);
@@ -4297,43 +4297,43 @@ void renderBattle() {
   gfx->setCursor(CX - strlen(T(S_WILD_BATTLE)) * 9, 34);
   gfx->print(T(S_WILD_BATTLE));
 
-  char left[24], right[24];
-  snprintf(left, sizeof(left), "%s Lv.%u", pet.nick[0] ? pet.nick : dexName(pet.speciesId), battlePlayer.level);
-  snprintf(right, sizeof(right), "%s%s Lv.%u", battleShiny ? "*" : "",
-           dexName(battleDex), battleLevel);
+  // Two columns well inside the circle; one name size, names cut at BATTLE_NAME_CHARS.
+  char nm[BATTLE_NAME_CHARS + 1];
   gfx->setTextSize(2);
-  gfx->setCursor(28, 82);
-  gfx->print(left);
-  int rightLen = strlen(right);
-  int rightTextSize = rightLen <= 12 ? 2 : 1;
-  int rightTextW = rightLen * (rightTextSize == 2 ? 12 : 6);
-  int rightX = 408 - rightTextW;
-  if (rightX < 246) rightX = 246;
-  gfx->setTextSize(rightTextSize);
-  gfx->setCursor(rightX, rightTextSize == 2 ? 82 : 88);
-  gfx->print(right);
-  gfx->setTextSize(2);
+  snprintf(nm, sizeof(nm), "%s", pet.nick[0] ? pet.nick : dexName(pet.speciesId));
+  gfx->setCursor(BATTLE_COL_L, BATTLE_NAME_Y);
+  gfx->print(nm);
+  snprintf(nm, sizeof(nm), "%s%s", battleShiny ? "*" : "", dexName(battleDex));
+  gfx->setCursor(BATTLE_COL_R, BATTLE_NAME_Y);
+  gfx->print(nm);
+  char lv[12];
+  snprintf(lv, sizeof(lv), "Lv.%u", battlePlayer.level);
+  gfx->setCursor(BATTLE_COL_L, BATTLE_LV_Y);
+  gfx->print(lv);
+  snprintf(lv, sizeof(lv), "Lv.%u", battleLevel);
+  gfx->setCursor(BATTLE_COL_R, BATTLE_LV_Y);
+  gfx->print(lv);
 
   uint16_t playerMax = battleRun.playerMaxHp;
   uint16_t enemyMax = battleRun.enemyMaxHp;
   uint16_t playerCur = battleRun.playerHp;
   uint16_t enemyCur = battleRun.enemyHp;
-  drawBattleHpBar(28, 110, playerCur, playerMax, UI_BAR_OK);
-  drawBattleHpBar(288, 110, enemyCur, enemyMax, UI_BAR_BAD);
-  drawTypeChips(28, 130, mine, false);
-  int wildChipLeft = drawTypeChips(438, 130, wild, true);
+  drawBattleHpBar(BATTLE_COL_L, BATTLE_BAR_Y, playerCur, playerMax, UI_BAR_OK);
+  drawBattleHpBar(BATTLE_COL_R, BATTLE_BAR_Y, enemyCur, enemyMax, UI_BAR_BAD);
+  drawTypeChips(BATTLE_COL_L, BATTLE_CHIP_Y, mine, false);
+  int wildChipLeft = drawTypeChips(BATTLE_COL_R, BATTLE_CHIP_Y, wild, false);
+  int wildChipRight = wildChipLeft;
+  wildChipRight += typeChipWidth(wild.type1) + (wild.type2 == TYPE_NONE ? 0 : 4 + typeChipWidth(wild.type2));
 
   if (!battleResolved) {
-    gfx->fillRoundRect(188, 102, 90, 32, 9, UI_TRACK);
-    gfx->setTextColor(UI_BG_DAY);
+    drawSettingsCell(BATTLE_RUN_X, BATTLE_RUN_Y, BATTLE_RUN_W, BATTLE_RUN_H, UI_MUTED);  // dark fill and outline: reads as a button on the sky
+    gfx->setTextColor(UI_WHITE);
     gfx->setTextSize(2);
-    gfx->setCursor(188 + (90 - (int)strlen(T(S_RUN_BATTLE)) * 12) / 2, 111);
+    gfx->setCursor(BATTLE_RUN_X + (BATTLE_RUN_W - (int)strlen(T(S_RUN_BATTLE)) * 12) / 2, BATTLE_RUN_Y + 9);
     gfx->print(T(S_RUN_BATTLE));
   }
-  // Links neben den Typ-Chips des Gegners (Gift/Flug usw.). Oben rechts
-  // neben dem Namen liegt der Marker ausserhalb des runden Displays.
   if (pet.isCaught(battleDex))
-    drawCaughtBattleMarker(wildChipLeft - 36, 122);
+    drawCaughtBattleMarker(wildChipRight + 6, BATTLE_CHIP_Y - 8);
 
   if (pmd.loaded) drawPmdAct(PMD_IDLE, 142, 286, millis(), true, false, 3);
   else {
@@ -4503,7 +4503,7 @@ const char *powerSaveLabel() {
 
 void drawStatusLine(int y, const char *label, const char *value, uint16_t valueColor) {
   gfx->setTextSize(2);
-  gfx->setTextColor(UI_TRACK);
+  gfx->setTextColor(UI_MUTED);
   gfx->setCursor(96, y);
   gfx->print(label);
   gfx->setTextColor(valueColor);
@@ -4549,11 +4549,11 @@ void renderHelp() {
 
   char pg[12];
   snprintf(pg, sizeof(pg), "%u/%u", helpPage + 1, HELP_PAGE_COUNT);
-  gfx->setTextColor(UI_TRACK);
+  gfx->setTextColor(UI_MUTED);
   gfx->setCursor(CX - strlen(pg) * 6, 340);
   gfx->print(pg);
 
-  drawPagerNav(helpPage, HELP_PAGE_COUNT, "X", UI_WHITE, UI_INK);  // same pager as settings and picker
+  drawPagerNav(helpPage, HELP_PAGE_COUNT, "X", UI_WHITE, UI_INK, false);  // same pager as settings and picker
   drawSwipeHints(SWIPE_UP, false);  // a vertical swipe returns to the settings
   flushStampedFrame();
 }
@@ -4600,6 +4600,8 @@ void helpTap(int16_t x, int16_t y) {
 #define SET_TEST_Y 276
 #define SET_TEST_W 140
 #define SET_TEST_H 52
+#define SET_CAT_SLIDER_X 103  // category tracks: 20 px shorter on each side than the master slider
+#define SET_CAT_SLIDER_W 260
 #define SET_CAT_Y0 118         // category sliders (volume page 2): track centres
 #define SET_CAT_STEP 70
 #define SET_PSAVE_X 103
@@ -4636,13 +4638,19 @@ void drawSettingsLabel(int x, int y, int w, int h, const char *l, uint8_t size, 
 }
 
 // Dots plus previous / center / next buttons of a pager (settings, picker, guide, Adventure, cards, Pokedex).
-void drawPagerNav(uint8_t page, uint8_t count, const char *centerLabel, uint16_t centerFill, uint16_t centerText) {
+void drawPagerNav(uint8_t page, uint8_t count, const char *centerLabel, uint16_t centerFill, uint16_t centerText,
+                  bool onScene) {
   PageDots pd = windowedDots(page, count, PAGER_DOTS_MAX);  // long pagers (Pokedex) show a window
   for (int i = 0; i < pd.count; i++) {
     int dx = CX + (2 * i - (pd.count - 1)) * 10;
     bool edge = (pd.moreBefore && i == 0) || (pd.moreAfter && i == pd.count - 1);
-    if (pd.first + i == page) gfx->fillCircle(dx, SET_DOT_Y, 5, UI_INK);
-    else if (edge) gfx->fillCircle(dx, SET_DOT_Y, 2, UI_TRACK);
+    if (pd.first + i == page) {
+      if (onScene) gfx->fillCircle(dx, SET_DOT_Y, 7, UI_WHITE);  // white ring keeps the dots visible on scenery
+      gfx->fillCircle(dx, SET_DOT_Y, 5, UI_INK);
+    } else if (onScene) {
+      gfx->fillCircle(dx, SET_DOT_Y, edge ? 3 : 5, UI_WHITE);
+      gfx->drawCircle(dx, SET_DOT_Y, edge ? 3 : 5, UI_INK);
+    } else if (edge) gfx->fillCircle(dx, SET_DOT_Y, 2, UI_TRACK);
     else gfx->drawCircle(dx, SET_DOT_Y, 4, UI_TRACK);
   }
   if (page > 0) {
@@ -4658,7 +4666,7 @@ void drawPagerNav(uint8_t page, uint8_t count, const char *centerLabel, uint16_t
 }
 
 void drawSettingsNav() {
-  drawPagerNav(clockPage, SETPAGE_COUNT, "X", UI_WHITE, UI_INK);
+  drawPagerNav(clockPage, SETPAGE_COUNT, "X", UI_WHITE, UI_INK, false);
 }
 
 // ---- minigame picker: procedural icons (80x80 box centered on cx, cy) ----
@@ -4785,10 +4793,10 @@ void renderGamePicker() {
   drawSettingsLabel(0, 226, 466, 16, T(g.reward), 2, UI_BAR_BAD);
   char rec[20];
   snprintf(rec, sizeof(rec), T(S_RECORD_FMT), gameHiForMode(g.mode));
-  drawSettingsLabel(0, 256, 466, 16, rec, 2, UI_TRACK);
+  drawSettingsLabel(0, 256, 466, 16, rec, 2, UI_MUTED);
   drawSettingsCell(PICK_PLAY_X, PICK_PLAY_Y, PICK_PLAY_W, PICK_PLAY_H, UI_BAR_OK);
   drawSettingsLabel(PICK_PLAY_X, PICK_PLAY_Y, PICK_PLAY_W, PICK_PLAY_H, T(S_PLAY), 3, UI_BG_DAY);
-  drawPagerNav(gamePickPage, GAME_COUNT, "X", UI_WHITE, UI_INK);
+  drawPagerNav(gamePickPage, GAME_COUNT, "X", UI_WHITE, UI_INK, false);
   flushStampedFrame();
 }
 
@@ -4805,20 +4813,21 @@ void renderSettingsTime() {
   drawClockBtn(252, 190, "-");  // min -
   drawClockBtn(318, 190, "+");  // min +
   gfx->setTextSize(2);
-  gfx->setTextColor(UI_TRACK);
+  gfx->setTextColor(UI_MUTED);
   gfx->setCursor(120, 256);
   gfx->print(T(S_HOUR));
   gfx->setCursor(276, 256);
   gfx->print(T(S_MIN));
-  drawSettingsLabel(0, 282, 466, 16, T(S_CLOCK_CANCEL), 2, UI_TRACK);  // X and a vertical swipe leave without applying
+  drawSettingsLabel(0, 282, 466, 16, T(S_CLOCK_CANCEL), 2, UI_MUTED);  // X and a vertical swipe leave without applying
   drawSettingsCell(CLOCK_APPLY_X, CLOCK_APPLY_Y, CLOCK_APPLY_W, CLOCK_APPLY_H, UI_BAR_OK);  // only this applies the time
   drawSettingsLabel(CLOCK_APPLY_X, CLOCK_APPLY_Y, CLOCK_APPLY_W, CLOCK_APPLY_H, T(S_CLOCK_APPLY), 2, UI_BG_DAY);
 }
 
-void drawSettingsSlider(int cy, int value, int minV, int maxV, uint16_t fill) {
-  int thumb = sliderThumbX(value, SET_SLIDER_X, SET_SLIDER_W, minV, maxV);
-  gfx->fillRoundRect(SET_SLIDER_X, cy - 7, SET_SLIDER_W, 14, 7, UI_TRACK);
-  if (thumb > SET_SLIDER_X) gfx->fillRoundRect(SET_SLIDER_X, cy - 7, thumb - SET_SLIDER_X, 14, 7, fill);
+void drawSettingsSlider(int cy, int value, int minV, int maxV, uint16_t fill,
+                        int tx = SET_SLIDER_X, int tw = SET_SLIDER_W) {
+  int thumb = sliderThumbX(value, tx, tw, minV, maxV);
+  gfx->fillRoundRect(tx, cy - 7, tw, 14, 7, UI_TRACK);
+  if (thumb > tx) gfx->fillRoundRect(tx, cy - 7, thumb - tx, 14, 7, fill);
   gfx->fillCircle(thumb, cy, 19, UI_WHITE);
   gfx->drawCircle(thumb, cy, 19, UI_INK);
   gfx->drawCircle(thumb, cy, 18, UI_INK);
@@ -4843,11 +4852,11 @@ void renderSettingsVolumeCats() {
     snprintf(pc, sizeof(pc), "%u%%", v);
     gfx->setTextSize(2);
     gfx->setTextColor(UI_INK);
-    gfx->setCursor(SET_SLIDER_X, cy - 34);
+    gfx->setCursor(SET_CAT_SLIDER_X, cy - 40);
     gfx->print(T(labels[c]));
-    gfx->setCursor(SET_SLIDER_X + SET_SLIDER_W - (int)strlen(pc) * 12, cy - 34);
+    gfx->setCursor(SET_CAT_SLIDER_X + SET_CAT_SLIDER_W - (int)strlen(pc) * 12, cy - 40);
     gfx->print(pc);
-    drawSettingsSlider(cy, v, 0, 100, UI_BAR_OK);
+    drawSettingsSlider(cy, v, 0, 100, UI_BAR_OK, SET_CAT_SLIDER_X, SET_CAT_SLIDER_W);
   }
 }
 
@@ -4879,7 +4888,7 @@ void renderSettingsLang() {
     bool on = (i == gLang);
     drawSettingsCell(x, y, SET_LANG_W, SET_LANG_H, on ? UI_BAR_OK : UI_WHITE);
     drawSettingsLabel(x, y + 4, SET_LANG_W, 30, LANG_CODES[i], 3, on ? UI_BG_DAY : UI_INK);
-    drawSettingsLabel(x, y + 38, SET_LANG_W, 18, LANG_NAMES[i], 2, on ? UI_BG_DAY : UI_TRACK);
+    drawSettingsLabel(x, y + 38, SET_LANG_W, 18, LANG_NAMES[i], 2, on ? UI_BG_DAY : UI_MUTED);
   }
 }
 
@@ -4990,7 +4999,9 @@ void clockTap(int16_t x, int16_t y) {
 // Slider on the current settings page under (x, y): 1 master volume, 2 brightness,
 // 3 + VOLCAT_* category volume, 0 none.
 uint8_t settingsSliderAt(int16_t x, int16_t y) {
-  if (x < SET_SLIDER_X - 24 || x > SET_SLIDER_X + SET_SLIDER_W + 24) return 0;
+  bool cats = clockPage == SETPAGE_VOLUME_CATS;
+  int tx = cats ? SET_CAT_SLIDER_X : SET_SLIDER_X, tw = cats ? SET_CAT_SLIDER_W : SET_SLIDER_W;
+  if (x < tx - 24 || x > tx + tw + 24) return 0;
   if (clockPage == SETPAGE_VOLUME && abs(y - SET_VOL_SLIDER_Y) <= SET_SLIDER_HIT / 2) return 1;
   if (clockPage == SETPAGE_BRIGHT && abs(y - SET_BRIGHT_SLIDER_Y) <= SET_SLIDER_HIT / 2) return 2;
   if (clockPage == SETPAGE_VOLUME_CATS) {
@@ -5015,7 +5026,8 @@ bool settingsSliderTouch(bool pressed, int16_t x, int16_t y) {
   if (pressed) {
     lastInteract = now;
     bool bright = (sliderDrag == 2);
-    int v = sliderValueFromX(x, SET_SLIDER_X, SET_SLIDER_W, bright ? BRIGHT_PCT_MIN : 0, bright ? BRIGHT_PCT_MAX : 100);
+    bool catSlider = sliderDrag >= 3;
+    int v = sliderValueFromX(x, catSlider ? SET_CAT_SLIDER_X : SET_SLIDER_X, catSlider ? SET_CAT_SLIDER_W : SET_SLIDER_W, bright ? BRIGHT_PCT_MIN : 0, bright ? BRIGHT_PCT_MAX : 100);
     if (bright) {
       brightPct = (uint8_t)v;
     } else {
@@ -5187,7 +5199,7 @@ void renderCardProfile() {
   gfx->setCursor(CX - hlen * (hts == 3 ? 9 : 6), hts == 3 ? 34 : 40);
   gfx->print(head);
   if (pet.nick[0]) {  // especie real bajo el apodo
-    gfx->setTextColor(UI_TRACK);
+    gfx->setTextColor(UI_MUTED);
     gfx->setTextSize(2);
     const char *speciesName = dexName(pet.speciesId);
     gfx->setCursor(CX - (strlen(speciesName) + 2) * 6, 64);
@@ -5223,7 +5235,7 @@ void renderCardProfile() {
   gfx->setCursor(CX - strlen(info) * 6, pr.infoY);
   gfx->print(info);
 
-  gfx->setTextColor(UI_TRACK);
+  gfx->setTextColor(UI_MUTED);
   gfx->setTextSize(1);
   gfx->setCursor(CX - (int)strlen(T(S_RENAME_HINT)) * 3, pr.hintY);
   gfx->print(T(S_RENAME_HINT));
@@ -5232,16 +5244,14 @@ void renderCardProfile() {
   char known[22], frame[22];
   snprintf(known, sizeof(known), T(S_KNOWN_FMT), pet.knownDexCount(), DEX_COUNT);
   snprintf(frame, sizeof(frame), T(S_FRAME_FMT), pet.collectionFrame + 1, pet.unlockedCollectionFrameCount());
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(1);
-  gfx->setCursor(CX - (int)strlen(T(S_COLLECTION)) * 3, pr.collectionY);
-  gfx->print(T(S_COLLECTION));
   // rank and known count share one centred line so the small rows never crowd each other
+  gfx->setTextSize(1);
   int rankLen = (int)strlen(rank), totalLen = rankLen + 2 + (int)strlen(known);
-  gfx->setTextColor(collectionFrameColor(pet.collectionFrame));
+  uint16_t rankCol = collectionFrameColor(pet.collectionFrame);
+  gfx->setTextColor(rankCol == UI_TRACK ? UI_MUTED : rankCol);
   gfx->setCursor(CX - totalLen * 3, pr.rankY);
   gfx->print(rank);
-  gfx->setTextColor(UI_TRACK);
+  gfx->setTextColor(UI_MUTED);
   gfx->setCursor(CX - totalLen * 3 + (rankLen + 2) * 6, pr.rankY);
   gfx->print(known);
 
@@ -5249,7 +5259,7 @@ void renderCardProfile() {
   drawSettingsLabel(PROFILE_FRAME_PREV_X, PROFILE_FRAME_BTN_Y, PROFILE_FRAME_BTN_W, PROFILE_FRAME_BTN_H, "<", 3, UI_INK);
   drawSettingsCell(PROFILE_FRAME_NEXT_X, PROFILE_FRAME_BTN_Y, PROFILE_FRAME_BTN_W, PROFILE_FRAME_BTN_H, UI_WHITE);
   drawSettingsLabel(PROFILE_FRAME_NEXT_X, PROFILE_FRAME_BTN_Y, PROFILE_FRAME_BTN_W, PROFILE_FRAME_BTN_H, ">", 3, UI_INK);
-  gfx->setTextColor(UI_TRACK);
+  gfx->setTextColor(UI_MUTED);
   gfx->setTextSize(1);
   gfx->setCursor(PROFILE_FRAME_PREV_X + PROFILE_FRAME_BTN_W / 2 - (int)strlen(frame) * 3, PROFILE_FRAME_LABEL_Y);
   gfx->print(frame);
@@ -5327,7 +5337,7 @@ void renderCardPersonality() {
   PersonalityRows pr = personalityRows();
   char age[20];
   snprintf(age, sizeof(age), T(S_AGE_DAYS_FMT), (unsigned long)(pet.ageMinutes / 1440));
-  gfx->setTextColor(UI_TRACK);
+  gfx->setTextColor(UI_MUTED);
   gfx->setTextSize(2);
   gfx->setCursor(CX - strlen(age) * 6, pr.ageY);
   gfx->print(age);
@@ -5402,7 +5412,7 @@ void renderCardDaily() {
   gfx->setCursor(CX - strlen(T(S_DAILY)) * 9, 44);
   gfx->print(T(S_DAILY));
   const char *phase = T(dayPhaseTextId(currentDayPhase()));
-  gfx->setTextColor(UI_TRACK);
+  gfx->setTextColor(UI_MUTED);
   gfx->setTextSize(2);
   gfx->setCursor(CX - strlen(phase) * 6, 74);
   gfx->print(phase);
@@ -5415,7 +5425,7 @@ void renderCardDaily() {
 
   char bonus[24];
   snprintf(bonus, sizeof(bonus), "%s %u/%u", T(S_REWARD), done, DAILY_GOAL_COUNT);
-  gfx->setTextColor(done == DAILY_GOAL_COUNT ? UI_BAR_OK : UI_TRACK);
+  gfx->setTextColor(done == DAILY_GOAL_COUNT ? UI_BAR_OK : UI_MUTED);
   gfx->setTextSize(2);
   gfx->setCursor(CX - strlen(bonus) * 6, 324);
   gfx->print(bonus);
@@ -5485,8 +5495,8 @@ void renderCardBox() {
   gfx->fillRoundRect(bh.chipX, bh.chipY, bh.chipW, bh.chipH, 9, UI_WHITE);
   gfx->drawRoundRect(bh.chipX, bh.chipY, bh.chipW, bh.chipH, 9, UI_INK);
   gfx->setTextColor(UI_INK);
-  gfx->setTextSize(1);
-  gfx->setCursor(bh.chipX + (bh.chipW - (int)strlen(sort) * 6) / 2, bh.chipY + 8);
+  gfx->setTextSize(2);
+  gfx->setCursor(bh.chipX + (bh.chipW - (int)strlen(sort) * 12) / 2, bh.chipY + 8);
   gfx->print(sort);
 
   char caught[24], known[24], goal[22];
@@ -5498,17 +5508,17 @@ void renderCardBox() {
   gfx->setCursor(CX - (int)strlen(caught) * 6, bh.caughtY);
   gfx->print(caught);
   gfx->setTextSize(1);
-  gfx->setTextColor(UI_TRACK);
-  gfx->setCursor(100, bh.infoY);
-  gfx->print(known);
-  gfx->setCursor(366 - (int)strlen(goal) * 6, bh.infoY);
-  gfx->print(goal);
+  gfx->setTextColor(UI_MUTED);
+  char info[48];
+  snprintf(info, sizeof(info), "%s   %s", known, goal);
+  gfx->setCursor(CX - (int)strlen(info) * 3, bh.infoY);
+  gfx->print(info);
   gfx->setTextSize(2);
 
   if (pet.caughtCount() == 0) {
     gfx->fillRoundRect(82, 178, 302, 72, 16, UI_WHITE);
-    gfx->drawRoundRect(82, 178, 302, 72, 16, UI_TRACK);
-    gfx->setTextColor(UI_TRACK);
+    gfx->drawRoundRect(82, 178, 302, 72, 16, UI_MUTED);
+    gfx->setTextColor(UI_INK);
     gfx->setTextSize(2);
     gfx->setCursor(CX - strlen(T(S_NO_CATCHES)) * 6, 207);
     gfx->print(T(S_NO_CATCHES));
@@ -5556,7 +5566,7 @@ void renderCardBox() {
   gfx->print(">");
   char pg[12];
   snprintf(pg, sizeof(pg), T(S_PAGE_FMT), boxPage + 1, pages);
-  gfx->setTextColor(UI_TRACK);
+  gfx->setTextColor(UI_MUTED);
   gfx->setTextSize(2);
   gfx->setCursor(CX - strlen(pg) * 6, BOX_PAGER_Y + 9);
   gfx->print(pg);
@@ -5613,21 +5623,28 @@ void renderCardMedals() {
   gfx->setCursor(CX - strlen(head) * 9, 48);
   gfx->print(head);
 
+  const int w = 180, gap = 6, rowStep = 54;
   for (int i = 0; i < MED_COUNT; i++) {
-    int x = 28 + (i % 2) * 206, y = 104 + (i / 2) * 54;
+    int x = CX - gap / 2 - w + (i % 2) * (w + gap), y = 104 + (i / 2) * rowStep;
+    if (i == MED_COUNT - 1 && (MED_COUNT & 1)) x = CX - w / 2;  // a lone last medal is centred
     bool g = pet.hasMedal(1 << i);
-    gfx->fillRoundRect(x, y, 196, 44, 10, g ? UI_BAR_OK : UI_TRACK);
+    gfx->fillRoundRect(x, y, w, 44, 10, g ? UI_BAR_OK : UI_TRACK);
     if (g) {  // marca de conseguida
-      gfx->fillCircle(x + 22, y + 22, 11, UI_BG_DAY);
+      gfx->fillCircle(x + 18, y + 22, 11, UI_BG_DAY);
       gfx->setTextColor(UI_BAR_OK);
       gfx->setTextSize(2);
-      gfx->setCursor(x + 16, y + 13);
+      gfx->setCursor(x + 12, y + 13);
       gfx->print("v");
+    } else {  // padlock and outline so a locked medal does not look like a missing one
+      gfx->drawRoundRect(x, y, w, 44, 10, UI_MUTED);
+      gfx->drawRoundRect(x + 13, y + 11, 10, 14, 5, UI_MUTED);
+      gfx->fillRoundRect(x + 10, y + 21, 16, 12, 3, UI_MUTED);
+      gfx->fillRect(x + 17, y + 25, 2, 4, UI_TRACK);
     }
-    gfx->setTextColor(g ? UI_BG_DAY : 0x8410);
+    gfx->setTextColor(g ? UI_BG_DAY : UI_MUTED);
     int mts = medalTextSize((int)strlen(medalDesc(i)));
     gfx->setTextSize(mts);
-    gfx->setCursor(x + 44, y + (mts == 2 ? 14 : 18));
+    gfx->setCursor(x + 32, y + (mts == 2 ? 14 : 18));
     gfx->print(medalDesc(i));
   }
 }
@@ -5661,7 +5678,7 @@ void renderCardProgress() {
   gfx->print(nx);
 
   // estado de evolucion
-  gfx->setTextColor(UI_TRACK);
+  gfx->setTextColor(UI_MUTED);
   gfx->setCursor(CX - strlen(T(S_EVO_LABEL)) * 6, 230);
   gfx->print(T(S_EVO_LABEL));
   char evoBuf[28];
@@ -5759,39 +5776,196 @@ bool inAdventureBadgeHit(int16_t x, int16_t y) {
   return adventureBadgeNow() != ADV_BADGE_HIDDEN && advBadgeHit(x, y, cta);
 }
 
-// Treasure chest from primitives, 14 x 12 units of s pixels with its top-left at (x, y).
-// open lifts the lid by lift units (0 = closed).
-void drawAdventureChest(int x, int y, int s, int lift) {
-  uint16_t wood = C565(0xb0, 0x76, 0x34), lid = C565(0x8c, 0x56, 0x22), gold = C565(0xf2, 0xc0, 0x3a);
-  gfx->fillRect(x, y + 5 * s, 14 * s, 7 * s, wood);
-  gfx->fillRoundRect(x, y - lift * s, 14 * s, 6 * s, s * 2, lid);
-  gfx->fillRect(x + 6 * s, y - lift * s, 2 * s, 6 * s + (lift ? 0 : s), gold);
-  gfx->fillRect(x + 6 * s, y + 6 * s, 2 * s, 6 * s, gold);
-  if (!lift) gfx->fillRect(x + 6 * s, y + 3 * s, 2 * s, 3 * s, gold);
-  if (s >= 2) {
-    gfx->drawRect(x, y + 5 * s, 14 * s, 7 * s, UI_INK);
-    gfx->drawRoundRect(x, y - lift * s, 14 * s, 6 * s, s * 2, UI_INK);
+// ---- Treasure chest ----
+// The chest is 14 x 12 units of s pixels with its top-left at (x, y): a 12 unit wide body under a
+// 14 unit wide lid. The lid is hinged at the back top edge and seen from above (a top face plus a
+// front band), so the same drawing serves the closed chest (angle 0) and the opening animation.
+#define CHEST_WOOD C565(0xb0, 0x76, 0x34)
+#define CHEST_LID_TOP C565(0xa8, 0x6a, 0x2c)
+#define CHEST_LID_FRONT C565(0x8c, 0x56, 0x22)
+#define CHEST_RIM C565(0x6a, 0x40, 0x1a)
+#define CHEST_GOLD C565(0xf2, 0xc0, 0x3a)
+#define CHEST_DARK C565(0x28, 0x18, 0x10)
+#define CHEST_GLOW C565(0xff, 0xd8, 0x50)
+
+static void fillQuad(int x0, int y0, int x1, int y1, int x2, int y2, int x3, int y3, uint16_t c) {
+  gfx->fillTriangle(x0, y0, x1, y1, x2, y2, c);
+  gfx->fillTriangle(x0, y0, x2, y2, x3, y3, c);
+}
+
+#define CHEST_INNER_DARK C565(0x4a, 0x28, 0x10)
+#define CHEST_INNER_PLANK C565(0x3a, 0x1e, 0x0a)
+#define CHEST_OUTER_MAX_DEG 20  // up to here the lid is drawn as the closed lid, lifted at the front
+
+static ChestPose chestPose(int x, int y, int s, int deg) {
+  const float L = 5.5f * s, K = 0.55f;  // lid length; depth of a top face in screen px per px of length
+  float ca = 1.f, sa = 0.f;
+  if (deg > 0) {
+    float a = deg * 0.017453293f;
+    ca = cosf(a);
+    sa = sinf(a);
+  }
+  ChestPose p = { x, y, s, y + s, 0, (int)lroundf(s * sa), (int)lroundf(3.f * s * (ca + K * sa)), deg <= CHEST_OUTER_MAX_DEG, deg, 0, 0, 0, deg < 80 };
+  if (p.outer) {
+    int lift = s * deg * 21 / 100;  // the front edge also rises so a bright gap opens above the body
+    p.fy = p.hy + (int)lroundf(L * (K * ca - sa)) - lift;
   } else {
-    gfx->drawFastHLine(x, y + 5, 14, UI_INK);
+    const float s20 = 0.342f;  // sin(CHEST_OUTER_MAX_DEG)
+    p.lh = (int)lroundf(7.7f * s * (sa - s20) / (1.f - s20));
+    if (p.lh < 0) p.lh = 0;
+    p.lt = p.lidFront ? s * 3 / 2 : s * 3 / 4 + 1;
+    p.lk = deg > 90 ? s * (deg - 90) / 25 : 0;
+  }
+  return p;
+}
+
+// Point on the lid surface: u across 0..1, v from the hinge (0) to the front edge (1), x/y in px.
+static void chestLidPt(const ChestPose &p, float u, float v, int &px, int &py) {
+  float w = 14.f * p.s, bx = p.x + u * w, fx = p.x + p.in + u * (w - 2 * p.in);
+  px = (int)lroundf(bx + (fx - bx) * v);
+  py = (int)lroundf(p.hy + (p.fy - p.hy) * v);
+}
+
+static void chestLidQuad(const ChestPose &p, float u0, float u1, float v0, float v1, uint16_t c) {
+  int ax, ay, bx, by, cx, cy, dx, dy;
+  chestLidPt(p, u0, v0, ax, ay);
+  chestLidPt(p, u1, v0, bx, by);
+  chestLidPt(p, u1, v1, cx, cy);
+  chestLidPt(p, u0, v1, dx, dy);
+  fillQuad(ax, ay, bx, by, cx, cy, dx, dy, c);
+}
+
+static void chestLock(const ChestPose &p) {
+  int s = p.s;
+  gfx->fillRect(p.x + 6 * s, p.y + 5 * s + s / 2, 2 * s, 2 * s + s / 2, CHEST_GOLD);
+  if (s >= 2) {
+    gfx->drawRect(p.x + 6 * s, p.y + 5 * s + s / 2, 2 * s, 2 * s + s / 2, UI_INK);
+    gfx->fillRect(p.x + 7 * s - 1, p.y + 6 * s + s / 2 - 1, 2, s, CHEST_DARK);
   }
 }
 
+// Everything behind the item: the swung-back lid, its hinge pins and the mouth of the chest.
+static void chestBack(const ChestPose &p, uint8_t glow) {
+  int s = p.s, W = 14 * s;
+  if (p.deg <= 0) return;
+  int bl = p.x + s, br = p.x + W - s, ft = p.y + 4 * s, in = s / 2;  // body top face: back edge hy, front edge ft
+  int l = bl + in, r = br - in;
+  if (!p.outer) {
+    int yt = p.hy - p.lh, lk = p.lk, ti = s * 3 / 5 + 1, si = s / 2 + 2;
+    fillQuad(l, p.hy, r, p.hy, r - lk, yt, l + lk, yt, CHEST_INNER_DARK);
+    gfx->fillRect(l + lk + si, yt + ti, (r - lk - si) - (l + lk + si), 2, CHEST_GOLD);  // gold lining rim
+    for (int k = 0; k < 2; k++) {
+      gfx->drawLine(l + si + k, p.hy - 2, l + lk + si + k, yt + ti, CHEST_GOLD);
+      gfx->drawLine(r - si - k, p.hy - 2, r - lk - si - k, yt + ti, CHEST_GOLD);
+    }
+    int w = r - l;
+    gfx->fillRect(l + w / 5, yt + ti + 3, 2, p.lh - ti - 6 > 0 ? p.lh - ti - 6 : 0, CHEST_INNER_PLANK);
+    gfx->fillRect(r - w / 5, yt + ti + 3, 2, p.lh - ti - 6 > 0 ? p.lh - ti - 6 : 0, CHEST_INNER_PLANK);
+    if (s >= 2) {
+      gfx->drawLine(l, p.hy, l + lk, yt, UI_INK);
+      gfx->drawLine(r, p.hy, r - lk, yt, UI_INK);
+    }
+    if (p.lidFront) {  // the lid's front face above its inner face, narrower, with straps
+      int fl = l + lk + 2, fr = r - lk - 2;
+      gfx->fillRect(fl, yt - p.lt, fr - fl, p.lt, CHEST_LID_FRONT);
+      int sw = s > 3 ? s - 1 : s, sx = (fr - fl) / 6;
+      gfx->fillRect(fl + sx, yt - p.lt + 1, sw, p.lt - 1, CHEST_GOLD);
+      gfx->fillRect(fr - sx - sw, yt - p.lt + 1, sw, p.lt - 1, CHEST_GOLD);
+      if (s >= 2) gfx->drawRect(fl, yt - p.lt, fr - fl, p.lt, UI_INK);
+    } else {
+      gfx->fillRect(l + lk, yt - p.lt, (r - lk) - (l + lk), p.lt, CHEST_LID_TOP);
+      if (s >= 2) gfx->drawRect(l + lk, yt - p.lt, (r - lk) - (l + lk), p.lt, UI_INK);
+    }
+    int pw = s > 3 ? s - 1 : s;  // hinge pins
+    gfx->fillRect(l + 1, p.hy - 3, pw, 5, UI_INK);
+    gfx->fillRect(r - pw - 1, p.hy - 3, pw, 5, UI_INK);
+  }
+  fillQuad(l, p.hy, r, p.hy, br, ft, bl, ft, p.outer ? CHEST_GLOW : CHEST_RIM);
+  int m = s * 3 / 4 + 1;
+  fillQuad(l + m, p.hy + m / 2, r - m, p.hy + m / 2, br - m, ft - m / 2, bl + m, ft - m / 2,
+           lerp565(CHEST_DARK, CHEST_GLOW, glow, 460));
+  int m2 = m + s * 2;  // brighter core so the glow reads as light coming out of the dark
+  fillQuad(l + m2, p.hy + m / 2 + 1, r - m2, p.hy + m / 2 + 1, br - m2, ft - m / 2 - 1, bl + m2, ft - m / 2 - 1,
+           lerp565(CHEST_DARK, CHEST_GLOW, glow, 255));
+}
+
+// Body front, lock and, while the lid is still down, the lid itself.
+static void chestFront(const ChestPose &p) {
+  int s = p.s, W = 14 * s, bx = p.x + s, by = p.y + 4 * s, bw = 12 * s, bh = 8 * s;
+  gfx->fillRect(bx, by, bw, bh, CHEST_WOOD);
+  if (s >= 2) {
+    gfx->drawFastHLine(bx, by + bh * 5 / 8, bw, CHEST_RIM);
+    gfx->drawFastHLine(bx, by + bh * 7 / 8, bw, CHEST_RIM);
+  }
+  gfx->fillRect(p.x + 2 * s, by, s, bh, CHEST_GOLD);  // straps
+  gfx->fillRect(p.x + 11 * s, by, s, bh, CHEST_GOLD);
+  if (s >= 2) {
+    gfx->drawRect(bx, by, bw, bh, UI_INK);
+    gfx->drawFastVLine(p.x + 2 * s, by, bh, UI_INK);
+    gfx->drawFastVLine(p.x + 3 * s - 1, by, bh, UI_INK);
+    gfx->drawFastVLine(p.x + 11 * s, by, bh, UI_INK);
+    gfx->drawFastVLine(p.x + 12 * s - 1, by, bh, UI_INK);
+  }
+  if (p.deg > 0) chestLock(p);
+  if (!p.outer) return;
+
+  chestLidQuad(p, 0, 1, 0, 1, CHEST_LID_TOP);
+  chestLidQuad(p, 2.f / 14, 3.f / 14, 0, 1, CHEST_GOLD);
+  chestLidQuad(p, 11.f / 14, 12.f / 14, 0, 1, CHEST_GOLD);
+  int fx = p.x + p.in, fw = W - 2 * p.in, ch = s, rad = 2;  // a shallow arch of 1 unit
+  gfx->fillRoundRect(fx, p.fy - ch, fw, p.band + ch, rad, CHEST_LID_FRONT);
+  gfx->fillRect(fx, p.fy + p.band / 2, fw, p.band - p.band / 2, CHEST_LID_FRONT);
+  gfx->fillRect(p.x + 2 * s, p.fy - ch + s / 2, s, p.band + ch - s / 2, CHEST_GOLD);
+  gfx->fillRect(p.x + 11 * s, p.fy - ch + s / 2, s, p.band + ch - s / 2, CHEST_GOLD);
+  if (s >= 2) {
+    gfx->drawRoundRect(fx, p.fy - ch, fw, p.band + ch, rad, UI_INK);
+    gfx->drawFastVLine(fx, p.fy + p.band / 2, p.band - p.band / 2, UI_INK);
+    gfx->drawFastVLine(fx + fw - 1, p.fy + p.band / 2, p.band - p.band / 2, UI_INK);
+    gfx->drawFastHLine(fx, p.fy + p.band - 1, fw, UI_INK);
+    if (p.deg == 0) {
+      int ax, ay, bx2, by2;
+      chestLidPt(p, 0, 0, ax, ay);
+      chestLidPt(p, 1, 0, bx2, by2);
+      gfx->drawFastHLine(ax, ay, bx2 - ax, UI_INK);
+    }
+  }
+  if (p.deg == 0) chestLock(p);
+}
+
+// Closed chest (also used small on the badge, the trip page and in the guide).
+void drawAdventureChest(int x, int y, int s) {
+  ChestPose p = chestPose(x, y, s, 0);
+  chestFront(p);
+}
+
+// The opening chest in two layers so an item can rise out of it: back (inner lid, dark mouth with
+// a warm glow of 0..255), then the item, then front (body rim and the lid while it is still down).
+static void drawAdventureChestBack(int x, int y, int s, int angleDeg, uint8_t glow) {
+  chestBack(chestPose(x, y, s, angleDeg), glow);
+}
+static void drawAdventureChestFront(int x, int y, int s, int angleDeg) {
+  chestFront(chestPose(x, y, s, angleDeg));
+}
+void drawAdventureChestOpen(int x, int y, int s, int angleDeg, uint8_t glow) {
+  drawAdventureChestBack(x, y, s, angleDeg, glow);
+  drawAdventureChestFront(x, y, s, angleDeg);
+}
+
 // Compass from primitives: double ring, tick marks and a diagonal needle (red tip).
-static void drawAdventureCompass(int cx, int cy, int r) {
-  gfx->drawCircle(cx, cy, r, UI_WHITE);
-  gfx->drawCircle(cx, cy, r - 1, UI_WHITE);
-  gfx->fillRect(cx - 1, cy - r + 2, 3, 4, UI_WHITE);
-  gfx->fillRect(cx - 1, cy + r - 5, 3, 4, UI_WHITE);
-  gfx->fillRect(cx - r + 2, cy - 1, 4, 3, UI_WHITE);
-  gfx->fillRect(cx + r - 5, cy - 1, 4, 3, UI_WHITE);
+static void drawAdventureCompass(int cx, int cy, int r, uint16_t fg) {
+  gfx->drawCircle(cx, cy, r, fg);
+  gfx->drawCircle(cx, cy, r - 1, fg);
+  gfx->fillRect(cx - 1, cy - r + 2, 3, 4, fg);
+  gfx->fillRect(cx - 1, cy + r - 5, 3, 4, fg);
+  gfx->fillRect(cx - r + 2, cy - 1, 4, 3, fg);
+  gfx->fillRect(cx + r - 5, cy - 1, 4, 3, fg);
   int n = r * 2 / 3, w = r / 4 + 1;
   gfx->fillTriangle(cx + n, cy - n, cx + w, cy + w, cx - w, cy - w, UI_BAR_BAD);
-  gfx->fillTriangle(cx - n, cy + n, cx + w, cy + w, cx - w, cy - w, UI_WHITE);
+  gfx->fillTriangle(cx - n, cy + n, cx + w, cy + w, cx - w, cy - w, fg);
 }
 
 // Progress ring: a 3 px track plus a clockwise arc from the top.
-static void drawAdventureRing(int cx, int cy, int r, uint16_t permille, uint16_t col) {
-  uint16_t track = C565(0x4a, 0x54, 0x6c);
+static void drawAdventureRing(int cx, int cy, int r, uint16_t permille, uint16_t col, uint16_t track) {
   for (int d = 0; d < 3; d++) gfx->drawCircle(cx, cy, r - d, track);
   int steps = (int)permille * 72 / 1000;
   for (int k = 0; k < steps; k++) {
@@ -5802,68 +5976,55 @@ static void drawAdventureRing(int cx, int cy, int r, uint16_t permille, uint16_t
 }
 
 // Small glyph of the destination inside the ring: waves, a volcano or a tree.
-static void drawAdventureSiteGlyph(int cx, int cy, uint8_t site) {
+static void drawAdventureSiteGlyph(int cx, int cy, uint8_t site, uint16_t fg) {
   if (site == EXP_SITE_VOLCANO) {
-    gfx->fillTriangle(cx - 8, cy + 7, cx + 8, cy + 7, cx, cy - 7, UI_WHITE);
+    gfx->fillTriangle(cx - 8, cy + 7, cx + 8, cy + 7, cx, cy - 7, fg);
     gfx->fillRect(cx - 2, cy - 7, 5, 3, UI_BAR_BAD);
   } else if (site == EXP_SITE_FOREST) {
-    gfx->fillTriangle(cx - 7, cy + 2, cx + 7, cy + 2, cx, cy - 8, UI_WHITE);
-    gfx->fillTriangle(cx - 8, cy + 8, cx + 8, cy + 8, cx, cy - 2, UI_WHITE);
-    gfx->fillRect(cx - 1, cy + 8, 3, 3, UI_WHITE);
+    gfx->fillTriangle(cx - 7, cy + 2, cx + 7, cy + 2, cx, cy - 8, fg);
+    gfx->fillTriangle(cx - 8, cy + 8, cx + 8, cy + 8, cx, cy - 2, fg);
+    gfx->fillRect(cx - 1, cy + 8, 3, 3, fg);
   } else {
     for (int i = 0; i < 3; i++) {
-      gfx->fillRect(cx - 8, cy - 6 + i * 6, 6, 2, UI_WHITE);
-      gfx->fillRect(cx - 2, cy - 4 + i * 6, 6, 2, UI_WHITE);
-      gfx->fillRect(cx + 4, cy - 6 + i * 6, 5, 2, UI_WHITE);
+      gfx->fillRect(cx - 8, cy - 6 + i * 6, 6, 2, fg);
+      gfx->fillRect(cx - 2, cy - 4 + i * 6, 6, 2, fg);
+      gfx->fillRect(cx + 4, cy - 6 + i * 6, 5, 2, fg);
     }
   }
 }
 
-// Blends the dark panel colour over the framebuffer inside a convex quad (scanline spans, no
-// allocation): alpha in 32nds. Reads and writes about 6.4k pixels per frame.
-static void blendPolyDark(const AdvPoint *p, uint16_t color, uint8_t alpha32) {
-  uint16_t *fb = gfx->getFramebuffer();
-  if (!fb) return;
-  int y0 = p[0].y, y1 = p[0].y;
-  for (int i = 1; i < 4; i++) { if (p[i].y < y0) y0 = p[i].y; if (p[i].y > y1) y1 = p[i].y; }
-  uint32_t c = (uint32_t)color;
-  c = (c | (c << 16)) & 0x07E0F81FUL;
-  for (int y = y0; y <= y1; y++) {
-    int xl = 466, xr = -1;
-    for (int i = 0; i < 4; i++) {  // crossings of this scanline with the edges
-      const AdvPoint &a = p[i], &b = p[(i + 1) % 4];
-      if ((y < a.y && y < b.y) || (y > a.y && y > b.y) || a.y == b.y) continue;
-      int x = a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y);
-      if (x < xl) xl = x;
-      if (x > xr) xr = x;
-    }
-    if (xl < 0) xl = 0;
-    if (xr > 465) xr = 465;
-    uint16_t *row = fb + (size_t)y * 466;
-    for (int x = xl; x <= xr; x++) {
-      uint32_t d = row[x];
-      d = (d | (d << 16)) & 0x07E0F81FUL;
-      uint32_t m = (c * alpha32 + d * (32 - alpha32)) >> 5;
-      m &= 0x07E0F81FUL;
-      row[x] = (uint16_t)(m | (m >> 16));
-    }
-  }
-}
-
-// Text with a dark one-pixel shadow so it stays readable on bright scenery. Each glyph stays upright
-// but steps down along the slope of the badge's bottom edge.
-static void printBadgeText(const char *t, int cx, int midY, uint8_t size) {
-  int n = (int)strlen(t), cw = size == 1 ? 7 : 6 * size, x = cx - n * cw / 2, y = midY - 7 * size / 2;
-  uint16_t shadow = C565(0x0a, 0x10, 0x20);
+static void printBadgeText(const char *t, int cx, int top, uint8_t size, uint16_t col) {
+  int w = (int)strlen(t) * 6 * size - size;  // 5x7 glyphs with a 1 unit gap
   gfx->setTextSize(size);
-  for (int pass = 0; pass < 2; pass++) {
-    gfx->setTextColor(pass == 0 ? shadow : UI_WHITE);
-    int o = pass == 0 ? 1 : 0;
-    for (int i = 0; i < n; i++) {
-      int gx = x + i * cw, gy = y + advBadgeTextDy(gx + cw / 2, cx);
-      gfx->setCursor(gx + o, gy + o);
-      gfx->print(t[i]);
-      if (size == 1) { gfx->setCursor(gx + 1 + o, gy + o); gfx->print(t[i]); }  // faux bold for the thin size-1 font
+  gfx->setTextColor(col);
+  gfx->setCursor(cx - w / 2, top);
+  gfx->print(t);
+}
+
+// Pixels the right-hand rounded corners of a rect of height h cut off a row (dy rows from its top).
+static int tabCornerInset(int dy, int h, int r) {
+  float e;
+  if (dy < r) e = r - dy - 0.5f;
+  else if (dy >= h - r) e = dy - (h - r) + 0.5f;
+  else return 0;
+  return r - (int)(sqrtf((float)r * r - e * e) + 0.5f);
+}
+
+// A tab with a 2 px border whose outer side lies off screen, drawn row by row and clipped to the
+// round screen so nothing lands outside the circle.
+static void drawAdventureTab(const AdvRect &t, int r, uint16_t fill, uint16_t border) {
+  for (int y = t.y; y < t.y + t.h; y++) {
+    float dyc = y + 0.5f - 233.f;
+    int xl = (int)ceilf(233.f - sqrtf(233.f * 233.f - dyc * dyc));
+    if (xl < 0) xl = 0;
+    int dy = y - t.y, oxr = t.x + t.w - 1 - tabCornerInset(dy, t.h, r);
+    int iy = dy - 2, ixr = -1;
+    if (iy >= 0 && iy < t.h - 4) ixr = t.x + t.w - 3 - tabCornerInset(iy, t.h - 4, r - 2);
+    if (ixr < xl) {
+      gfx->fillRect(xl, y, oxr - xl + 1, 1, border);
+    } else {
+      gfx->fillRect(xl, y, ixr - xl + 1, 1, fill);
+      gfx->fillRect(ixr + 1, y, oxr - ixr, 1, border);
     }
   }
 }
@@ -5873,34 +6034,25 @@ void drawAdventureBadge() {
   uint8_t state = adventureBadgeState(pet, nowEpoch, adventureOverlayUp());
   if (state == ADV_BADGE_HIDDEN) return;
 
-  const AdvPoint *p = ADV_BADGE_POLY;
-  uint16_t accent = state == ADV_BADGE_READY ? UI_BAR_OK : state == ADV_BADGE_AWAY ? 0x4C98 : UI_BAR_WARN;
-  blendPolyDark(p, C565(0x10, 0x18, 0x30), 19);  // about 60 % panel colour, 40 % scenery
-  uint16_t rim = C565(0xe4, 0xe8, 0xf2);
-  for (int x = 0; x <= p[1].x; x++) {
-    int ty = p[0].y + (x - p[0].x) * (p[1].y - p[0].y) / (p[1].x - p[0].x);
-    gfx->drawFastVLine(x, ty, 2, rim);
-    if (x < p[1].x) gfx->drawFastVLine(x, ty + 2, 4, accent);
-  }
-  for (int d = 0; d < 2; d++) {
-    gfx->drawLine(p[1].x - d, p[1].y, p[2].x - d, p[2].y, rim);
-    gfx->drawLine(p[2].x, p[2].y - d, p[3].x, p[3].y - d, rim);
-  }
+  const AdvRect &t = ADV_BADGE_TAB;
+  uint16_t ink = inkColor();
+  uint16_t border = state == ADV_BADGE_READY ? UI_BAR_OK : state == ADV_BADGE_AWAY ? 0x4C98 : ink;
+  drawAdventureTab(t, ADV_BADGE_RADIUS, gNight ? C565(0x1c, 0x24, 0x3e) : UI_BG_DAY, border);
 
-  const int iy = ADV_BADGE_ICON_Y, ix = advBadgeCenterX(iy);
+  const int cx = ADV_BADGE_CX, cy = ADV_BADGE_ICON_CY;
   char label[12];
   if (state == ADV_BADGE_AWAY) {
-    drawAdventureRing(ix, iy, 19, adventureProgressPermille(pet, nowEpoch), accent);
-    drawAdventureSiteGlyph(ix, iy, pet.expeditionSite);
+    drawAdventureRing(cx, cy, 19, adventureProgressPermille(pet, nowEpoch), border, gNight ? C565(0x4a, 0x54, 0x6c) : UI_TRACK);
+    drawAdventureSiteGlyph(cx, cy, pet.expeditionSite, ink);
     adventureTimeLeftText(label, sizeof(label), adventureSecondsLeft(pet, nowEpoch));
   } else if (state == ADV_BADGE_READY) {
-    drawAdventureChest(ix - 20, iy - 12 - adventureBounce(millis()) / 2, 3, 0);  // 42x36 chest, hops 1 px
+    drawAdventureChest(cx - 21, ADV_BADGE_CHEST_Y - adventureBounce(millis()) / 2, 3);  // hops 1 px
     snprintf(label, sizeof(label), "%s", T(S_EXP_READY));
   } else {
-    drawAdventureCompass(ix, iy, 17);
+    drawAdventureCompass(cx, cy + 2, 17, ink);
     snprintf(label, sizeof(label), "%s", T(S_ADV_BADGE));
   }
-  printBadgeText(label, advBadgeCenterX(ADV_BADGE_TEXT_MID_Y), ADV_BADGE_TEXT_MID_Y, advBadgeTextSize((int)strlen(label)));
+  printBadgeText(label, cx, ADV_BADGE_TEXT_TOP + (state == ADV_BADGE_AWAY ? 0 : 3), advBadgeTextSize((int)strlen(label)), ink);
 }
 
 // Icons of the guide's icon list pages, from the same helpers as the buttons, the BAG page and
@@ -5916,14 +6068,14 @@ void drawHelpIcon(uint8_t id, int cx, int cy) {
     drawAdventureItemIcon(cx, cy, id - HELPICON_ITEM_SNACK, 16, false);
   } else if (id == HELPICON_COMPASS) {
     gfx->fillCircle(cx, cy, 18, dark);
-    drawAdventureCompass(cx, cy, 14);
+    drawAdventureCompass(cx, cy, 14, UI_WHITE);
   } else if (id == HELPICON_RING) {
     gfx->fillCircle(cx, cy, 18, dark);
-    drawAdventureRing(cx, cy, 17, 650, 0x4C98);
+    drawAdventureRing(cx, cy, 17, 650, 0x4C98, C565(0x4a, 0x54, 0x6c));
     gfx->fillRect(cx - 1, cy - 8, 3, 9, UI_WHITE);  // clock hands
     gfx->fillRect(cx - 1, cy, 7, 3, UI_WHITE);
   } else if (id == HELPICON_CHEST) {
-    drawAdventureChest(cx - 14, cy - 12, 2, 0);
+    drawAdventureChest(cx - 14, cy - 12, 2);
   }
 }
 
@@ -5959,7 +6111,7 @@ void renderExpeditionTrainChoice() {
       gfx->print(maxed);
     }
   }
-  gfx->setTextColor(UI_TRACK);
+  gfx->setTextColor(UI_MUTED);
   gfx->setTextSize(2);
   gfx->setCursor(CX - strlen(T(S_BACK)) * 6, 268);
   gfx->print(T(S_BACK));
@@ -6041,11 +6193,13 @@ static void drawAdventureDestPage(const AdvDest &d, uint32_t epoch) {
 
   const AdvRect &f = R[ADV_D_FINDS];
   drawAdventurePlate(f, UI_INK);
+  int findsTs = (int)strlen(T(S_ADV_FINDS)) * 12 <= 110 ? 2 : 1;
+  int findsW = (int)strlen(T(S_ADV_FINDS)) * 6 * findsTs;
   gfx->setTextColor(UI_INK);
-  gfx->setTextSize(1);
-  gfx->setCursor(f.x + 10, f.y + f.h / 2 - 3);
+  gfx->setTextSize(findsTs);
+  gfx->setCursor(f.x + 10, f.y + f.h / 2 - 4 * findsTs);
   gfx->print(T(S_ADV_FINDS));
-  for (uint8_t i = 0; i < d.findCount; i++) drawAdventureItemIcon(f.x + 84 + i * 40, f.y + f.h / 2, d.finds[i], 14, false);
+  for (uint8_t i = 0; i < d.findCount; i++) drawAdventureItemIcon(f.x + 10 + findsW + 24 + i * 36, f.y + f.h / 2, d.finds[i], 14, false);
 
   uint8_t mask = adventureChipMask(pet, epoch);
   adventureChip = adventureChipPick(adventureChip, mask);
@@ -6064,7 +6218,7 @@ static void drawAdventureDestPage(const AdvDest &d, uint32_t epoch) {
     gfx->fillRoundRect(c.x, c.y, c.w, c.h, 10, ok ? col : UI_TRACK);
     if (sel) {
       gfx->drawRoundRect(c.x + 3, c.y + 3, c.w - 6, c.h - 6, 8, UI_WHITE);
-      int cx = c.x + c.w - 15, cy = c.y + c.h - 15;  // check mark badge
+      int cx = c.x + c.w - 6, cy = c.y + 6;  // check mark badge on the top right corner, clear of the labels
       gfx->fillCircle(cx, cy, 8, UI_WHITE);
       for (int t = 0; t < 2; t++) {
         gfx->drawLine(cx - 4, cy + t, cx - 1, cy + 3 + t, UI_INK);
@@ -6074,7 +6228,7 @@ static void drawAdventureDestPage(const AdvDest &d, uint32_t epoch) {
     drawSettingsLabel(c.x, c.y + 8, c.w, 14, T(ADV_CHIP_LABEL[i]), 2, UI_WHITE);
     char cost[14];
     snprintf(cost, sizeof(cost), "-%u %s", Pet::expeditionEnergyCost(ADV_CHIP_MINUTES[i]), T(S_BAR_ENE));
-    drawSettingsLabel(c.x, c.y + 34, c.w, 8, cost, 1, UI_WHITE);
+    drawSettingsLabel(c.x, c.y + 34, c.w, 14, cost, 2, UI_WHITE);
   }
 
   uint8_t minutes = ADV_CHIP_MINUTES[adventureChip];
@@ -6131,7 +6285,7 @@ static void drawAdventureTripPage(uint32_t epoch) {
     }
   }
   gfx->fillCircle(PX[0], PY[0], 5, UI_BAR_OK);
-  drawAdventureChest(356, 166, 2, 0);
+  drawAdventureChest(356, 166, 2);
   drawAdventureMiniBall(mx, my - 8, 9);
 
   char walk[30];
@@ -6163,7 +6317,7 @@ static void drawAdventureBagPage() {
     gfx->drawRoundRect(t.x, t.y, t.w, t.h, 12, count ? col : UI_TRACK);
     drawAdventureItemIcon(t.x + 30, t.y + 38, i, 16, count == 0);
     gfx->setTextSize(1);
-    gfx->setTextColor(count ? UI_INK : UI_TRACK);
+    gfx->setTextColor(count ? UI_INK : UI_MUTED);
     gfx->setCursor(t.x + 56, t.y + 14);
     gfx->print(T(expeditionItemText((ExpeditionItem)i)));
     char amount[6];
@@ -6200,7 +6354,7 @@ static void drawAdventureJournalPage() {
   snprintf(catchBuf, sizeof(catchBuf), T(S_CATCH_BONUS_FMT), pet.stepCatchBonus());
   snprintf(extra, sizeof(extra), "%s   %s", shiny, catchBuf);
   drawSettingsLabel(R[ADV_J_RANK].x, R[ADV_J_RANK].y, R[ADV_J_RANK].w, R[ADV_J_RANK].h, rank, 2, UI_BAR_WARN);
-  drawSettingsLabel(R[ADV_J_BONUS].x, R[ADV_J_BONUS].y, R[ADV_J_BONUS].w, R[ADV_J_BONUS].h, extra, 1, UI_TRACK);
+  drawSettingsLabel(R[ADV_J_BONUS].x, R[ADV_J_BONUS].y, R[ADV_J_BONUS].w, R[ADV_J_BONUS].h, extra, 1, UI_MUTED);
 
   for (uint8_t i = 0; i < STEP_DAILY_GOAL_COUNT; i++) {
     const AdvRect &g = R[ADV_J_GOAL0 + i];
@@ -6235,7 +6389,7 @@ static void drawAdventureJournalPage() {
     uint16_t col = expeditionSiteColor((ExpeditionSite)ADV_DEST[i].site);
     gfx->fillRoundRect(s.x, s.y, s.w, s.h, 10, owned ? col : UI_WHITE);
     gfx->drawRoundRect(s.x, s.y, s.w, s.h, 10, owned ? col : UI_TRACK);
-    drawSettingsLabel(s.x, s.y, s.w, s.h, T(ADV_DEST[i].name), 1, owned ? UI_WHITE : UI_TRACK);
+    drawSettingsLabel(s.x, s.y, s.w, s.h, T(ADV_DEST[i].name), 1, owned ? UI_WHITE : UI_MUTED);
   }
 }
 
@@ -6266,30 +6420,40 @@ static void drawAdventureReveal(uint32_t now, uint32_t el) {
     drawSettingsLabel(R[ADV_R_TITLE].x, R[ADV_R_TITLE].y, R[ADV_R_TITLE].w, R[ADV_R_TITLE].h, T(S_EXP_WALK_EARNED), 2, UI_INK);
   }
 
-  const int cx = R[ADV_R_CHEST].x + R[ADV_R_CHEST].w / 2, cy = R[ADV_R_CHEST].y + 14;
-  uint8_t lid = adventureRevealLid(el);
-  if (el > ADV_REVEAL_CLOSED_MS) {  // light rays from the opening chest
+  const AdvRect &C = R[ADV_R_CHEST];
+  const int S = ADV_REVEAL_CHEST_SCALE, cx = C.x + C.w / 2, mouthY = C.y + S * 5 / 2;
+  const int shake = el < ADV_REVEAL_CLOSED_MS ? (((el / 45) % 2) ? 2 : -2) : 0;  // the closed chest rattles
+  const int bx = C.x + shake, lid = adventureRevealLid(el);
+  gfx->fillRoundRect(C.x - 8, C.y + C.h, C.w + 16, 10, 5, C565(0x6a, 0x60, 0x48));
+  if (el > ADV_REVEAL_CLOSED_MS) {  // light rays from the mouth
     int len = 36 + (int)(70UL * (el < ADV_REVEAL_POP_MS ? el - ADV_REVEAL_CLOSED_MS : ADV_REVEAL_POP_MS - ADV_REVEAL_CLOSED_MS) /
                          (ADV_REVEAL_POP_MS - ADV_REVEAL_CLOSED_MS));
     uint16_t ray = lerp565(UI_BAR_WARN, UI_WHITE, 1, 3);
     for (int k = 0; k < 10; k++) {
       float a = -3.1415927f + k * 0.34906585f + 0.17f;  // upper half-plane fan
-      int ex = cx + (int)(cosf(a) * len), ey = cy + (int)(sinf(a) * len);
-      gfx->drawLine(cx, cy, ex, ey, ray);
-      gfx->drawLine(cx + 1, cy, ex + 1, ey, ray);
+      int ex = cx + (int)(cosf(a) * len), ey = mouthY + (int)(sinf(a) * len);
+      gfx->drawLine(cx, mouthY, ex, ey, ray);
+      gfx->drawLine(cx + 1, mouthY, ex + 1, ey, ray);
     }
   }
-  gfx->fillRoundRect(R[ADV_R_CHEST].x - 8, R[ADV_R_CHEST].y + R[ADV_R_CHEST].h, R[ADV_R_CHEST].w + 16, 10, 5, C565(0x6a, 0x60, 0x48));
-  int shake = el < ADV_REVEAL_CLOSED_MS ? (((el / 45) % 2) ? 2 : -2) : 0;  // the closed chest rattles
-  drawAdventureChest(R[ADV_R_CHEST].x + shake, R[ADV_R_CHEST].y, ADV_REVEAL_CHEST_SCALE, lid);
 
+  drawAdventureChestBack(bx, C.y, S, lid, (uint8_t)(lid ? (lid * 2 + 170 > 255 ? 255 : lid * 2 + 170) : 0));
   uint16_t pop = adventureRevealPop(el);
   if (pop) {
-    int rise = (int)(80UL * (pop > 1000 ? 1000 : pop) / 1000UL);
-    int r = (int)(36UL * pop / 1000UL), iy = R[ADV_R_CHEST].y - rise;
+    int rise = (int)(90UL * (pop > 1000 ? 1000 : pop) / 1000UL);
+    int r = (int)(30UL * pop / 1000UL), iy = mouthY - rise;
     gfx->fillCircle(cx, iy, r + 5, UI_WHITE);
     gfx->drawCircle(cx, iy, r + 5, UI_INK);
     drawAdventureItemIcon(cx, iy, e.item, r, false);
+  }
+  drawAdventureChestFront(bx, C.y, S, lid);
+  if (el >= 260 && el < ADV_REVEAL_CLOSED_MS) {  // a glint on the lock just before the lid moves
+    int gx = bx + 6 * S + 3, gy = C.y + 5 * S + S / 2 + 4;
+    gfx->fillRect(gx - 1, gy - 5, 3, 11, UI_WHITE);
+    gfx->fillRect(gx - 5, gy - 1, 11, 3, UI_WHITE);
+  }
+  if (pop) {
+    int rise = (int)(90UL * (pop > 1000 ? 1000 : pop) / 1000UL), iy = mouthY - rise;
     for (int k = 0; k < 4; k++) {  // sparkles around the item
       if (((el / 110) + k) % 3 == 0) continue;
       int sx = cx + (k & 1 ? 56 : -56) + (k & 2 ? 6 : -6), sy = iy - 34 + (k >> 1) * 48;
@@ -6328,8 +6492,7 @@ void renderAdventure() {
   else if (pg.kind == ADV_PAGE_BAG) drawAdventureBagPage();
   else drawAdventureJournalPage();
   if (pg.kind == ADV_PAGE_BAG && expeditionTrainChoiceOpen) renderExpeditionTrainChoice();
-  if (scene) gfx->fillRoundRect(CX - count * 10 - 6, ADV_DOTS_Y - 9, count * 20 + 12, 18, 9, UI_WHITE);  // dots over the scenery
-  drawPagerNav(adventurePage, count, "X", UI_WHITE, UI_INK);
+  drawPagerNav(adventurePage, count, "X", UI_WHITE, UI_INK, scene);
   drawSwipeHints(SWIPE_UP, false);
   flushStampedFrame();
 }
@@ -6509,7 +6672,7 @@ void renderCard() {
   else if (cardPage == 5) renderCardMedals();
   else renderCardProgress();
 
-  drawPagerNav(cardPage, CARD_COUNT, "X", UI_WHITE, UI_INK);  // same pager as settings and Adventure
+  drawPagerNav(cardPage, CARD_COUNT, "X", UI_WHITE, UI_INK, false);  // same pager as settings and Adventure
   drawSwipeHints(cardSwipeHints(cardPage, CARD_COUNT), false);
   flushStampedFrame();
 }
@@ -6714,31 +6877,28 @@ void renderGallery() {
   gfx->fillScreen(UI_BG_DAY);
   gfx->setTextColor(UI_INK);
   gfx->setTextSize(3);
-  gfx->setCursor(CX - 7 * 9, 24);
+  gfx->setCursor(CX - 7 * 9, 18);
   gfx->print("POKEDEX");
 
   char head[28];
   snprintf(head, sizeof(head), T(S_RAISED_CAUGHT_FMT), pet.registeredCount(), pet.caughtCount());
   gfx->setTextSize(2);
-  gfx->setCursor(CX - strlen(head) * 6, 49);
+  gfx->setCursor(CX - strlen(head) * 6, 47);
   gfx->print(head);
 
-  const char *regions[4] = { T(S_FILTER_ALL), "KANTO", "JOHTO", "HOENN" };
-  const char *filters[4] = { T(S_FILTER_ALL), T(S_RAISED_MARK), T(S_CAUGHT_MARK), "SHINY" };
-  for (int i = 0; i < 4; i++) {
-    int fx = 73 + i * 80;
-    uint16_t fill = (galleryRegion == i) ? UI_INK : UI_WHITE;
-    uint16_t text = (galleryRegion == i) ? UI_BG_DAY : UI_INK;
-    gfx->fillRoundRect(fx, 68, 76, 18, 5, fill);
-    gfx->drawRoundRect(fx, 68, 76, 18, 5, UI_INK);
-    gfx->setTextColor(text); gfx->setTextSize(1);
-    gfx->setCursor(fx + (76 - (int)strlen(regions[i]) * 6) / 2, 73); gfx->print(regions[i]);
-    fill = (galleryFilter == i) ? UI_INK : UI_WHITE;
-    text = (galleryFilter == i) ? UI_BG_DAY : UI_INK;
-    gfx->fillRoundRect(fx, 88, 76, 18, 5, fill);
-    gfx->drawRoundRect(fx, 88, 76, 18, 5, UI_INK);
-    gfx->setTextColor(text); gfx->setTextSize(1);
-    gfx->setCursor(fx + (76 - (int)strlen(filters[i]) * 6) / 2, 93); gfx->print(filters[i]);
+  const char *regions[4] = { T(S_FILTER_ALL_REGION), "KANTO", "JOHTO", "HOENN" };
+  const char *filters[4] = { T(S_FILTER_ALL_SHOW), T(S_RAISED_MARK), T(S_CAUGHT_MARK), "SHINY" };
+  // two chips, each cycles through its values on tap (like the Box sort chip); filled = a filter is on
+  for (int i = 0; i < 2; i++) {
+    uint8_t v = i == 0 ? galleryRegion : galleryFilter;
+    const char *label = i == 0 ? regions[v] : filters[v];
+    int fx = GAL_CHIP_X + i * (GAL_CHIP_W + GAL_CHIP_GAP);
+    gfx->fillRoundRect(fx, GAL_CHIP_Y, GAL_CHIP_W, GAL_CHIP_H, 9, v ? UI_INK : UI_WHITE);
+    gfx->drawRoundRect(fx, GAL_CHIP_Y, GAL_CHIP_W, GAL_CHIP_H, 9, UI_INK);
+    uint16_t tc = v ? UI_BG_DAY : UI_INK;
+    drawSettingsLabel(fx, GAL_CHIP_Y, GAL_CHIP_W - 22, GAL_CHIP_H, label, 2, tc);
+    int ax = fx + GAL_CHIP_W - 20, ay = GAL_CHIP_Y + GAL_CHIP_H / 2;  // "next value" arrow: a tap cycles
+    gfx->fillTriangle(ax, ay - 6, ax, ay + 6, ax + 8, ay, tc);
   }
 /*
   for (int i = 0; i < 3; i++) {
@@ -6781,14 +6941,14 @@ void renderGallery() {
       } else {
         char num[6];
         snprintf(num, sizeof(num), "%d", dex);
-        gfx->setTextColor(UI_TRACK);
+        gfx->setTextColor(UI_MUTED);
         gfx->setTextSize(2);
         gfx->setCursor(x + 19, y + 25);
         gfx->print(num);
       }
     }
   }
-  drawPagerNav(galleryPage, galleryPageCount(), "X", UI_WHITE, UI_INK);  // same pager as settings and Adventure
+  drawPagerNav(galleryPage, galleryPageCount(), "X", UI_WHITE, UI_INK, false);  // same pager as settings and Adventure
   drawSwipeHints(gallerySwipeHints(galleryPage, galleryPageCount()), false);
   flushStampedFrame();
 }
@@ -6837,18 +6997,14 @@ void galleryTap(int16_t x, int16_t y) {
     galleryGoPage(nav);
     return;
   }
-  if (y >= 68 && y < GAL_Y) {
-    int f = (x - 73) / 80;
-    if (f >= 0 && f < 4 && x >= 73 + f * 80 && x <= 149 + f * 80) {
-      if (y < 86) galleryRegion = (uint8_t)f;
-      else {
-      galleryFilter = (uint8_t)f;
-      }
-      galleryPage = 0;
-      galleryDirty = true;
-      sfxPlay(SFX_TAP);
-      return;
-    }
+  int chip = galleryChipHit(x, y);
+  if (chip >= 0) {
+    if (chip == 0) galleryRegion = (galleryRegion + 1) % 4;
+    else galleryFilter = (galleryFilter + 1) % 4;
+    galleryPage = 0;
+    galleryDirty = true;
+    sfxPlay(SFX_TAP);
+    return;
   }
   if (x < GAL_X || y < GAL_Y) return;
   int c = (x - GAL_X) / GAL_CELL, r = (y - GAL_Y) / GAL_CELL;
@@ -6891,11 +7047,11 @@ void drawHeader(const char *name, uint16_t nameColor, const char *msg) {
   uint16_t brightness = ((nameColor >> 11) & 31) * 299 / 31
                       + ((nameColor >> 5) & 63) * 587 / 63
                       + (nameColor & 31) * 114 / 31;
-  gfx->setTextColor(brightness >= 500 ? INK_K : UI_WHITE);
-  gfx->setCursor(x - 1, 52); gfx->print(name);
-  gfx->setCursor(x + 1, 52); gfx->print(name);
-  gfx->setCursor(x, 51); gfx->print(name);
-  gfx->setCursor(x, 53); gfx->print(name);
+  // dark outline for light and accent colors (red on sky and clouds), white only for near-black text
+  gfx->setTextColor(brightness >= 250 ? INK_K : UI_WHITE);
+  for (int dy = -1; dy <= 1; dy++)
+    for (int dx = -1; dx <= 1; dx++)
+      if (dx || dy) { gfx->setCursor(x + dx, 52 + dy); gfx->print(name); }
   gfx->setTextColor(nameColor);
   gfx->setCursor(x, 52);
   gfx->print(name);
@@ -7020,7 +7176,7 @@ void drawChoiceDialog() {
 // boton-CTA rojo y grande para evolucionar (pulsa para llamar la atencion)
 void drawEvolveButton() {
   uint32_t now = millis();
-  int p = (int)(5 * sinf(now * 0.006f));  // late: -5..5
+  int p = (int)(2 * sinf(now * 0.006f));  // late: -2..2, stays clear of the mood line
   int x = EVO_BTN_X - p, y = EVO_BTN_Y - p, w = EVO_BTN_W + 2 * p, h = EVO_BTN_H + 2 * p;
   gfx->fillRoundRect(x, y, w, h, 18, UI_BAR_BAD);
   gfx->drawRoundRect(x, y, w, h, 18, UI_WHITE);
@@ -7292,7 +7448,7 @@ void behNext() {
 // shape-drawn emote: never while sleeping or over menus; left of the head so it
 // does not collide with the heart or the expedition HUD (right side)
 void drawEmote(uint32_t now, int cx) {
-  bool blocked = pet.sleeping || pet.showHeart() || bathUntil || feedMenuUntil || confirmUntil ||
+  bool blocked = pet.sleeping || pet.showHeart() || pet.wantEvolveButton() || bathUntil || feedMenuUntil || confirmUntil ||
                  choiceKind || petEventUntil || wildPromptUntil || gameMenuOpen || morningUntil;
   if (emoteKind && deadlineReached(now, emoteUntil)) emoteKind = VOICE_NONE;
   if (blocked) return;
@@ -7320,7 +7476,7 @@ void drawEmote(uint32_t now, int cx) {
     }
   }
   int bx = cx - 108;
-  if (bx < 44) bx = 44;
+  if (bx < ADV_BADGE_TAB.x + ADV_BADGE_TAB.w + 8) bx = ADV_BADGE_TAB.x + ADV_BADGE_TAB.w + 8;  // clear of the adventure tab
   int by = 126 + (int)(sinf(now * 0.004f) * 3);
   uint16_t ink = UI_INK;
   if (emoteKind == VOICE_SLEEPY) {  // sweat drop sliding down

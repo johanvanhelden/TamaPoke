@@ -127,11 +127,11 @@ static void testBoxAndProfileRows() {
   EXPECT_TRUE(b.chipY + b.chipH < 122);                                   // list rows start at 122
   EXPECT_TRUE(rectInsideCircle(CX_RES - 27, b.titleY, 54, 21, 228));       // 3-char title at size 3
   EXPECT_TRUE(rectInsideCircle(CX_RES - 108, b.caughtY, 216, 14, 228));    // 18 chars at size 2
-  EXPECT_TRUE(rectInsideCircle(100, b.infoY, 266, 8, 228));
+  EXPECT_TRUE(rectInsideCircle(CX_RES - 100, b.infoY, 200, 8, 228));  // 33 chars at size 1
   EXPECT_TRUE(rectInsideCircle(b.chipX, b.chipY, b.chipW, b.chipH, 228));
   ProfileRows p = profileRows();
-  EXPECT_TRUE(p.infoY > 317 && p.infoY + 14 < p.collectionY);                         // clear of the frame
-  EXPECT_TRUE(p.collectionY + 8 < p.rankY && p.rankY == p.knownY);                  // rank and known share a line
+  EXPECT_TRUE(p.infoY > 317 && p.infoY + 14 < p.rankY);                      // clear of the frame
+  EXPECT_TRUE(p.rankY == p.knownY);                  // rank and known share a line
   EXPECT_TRUE(rectInsideCircle(CX_RES - 90, p.rankY, 180, 8, 228));    // 30 chars at size 1
   EXPECT_TRUE(p.rankY + 8 < PAGER_DOT_TOP);                                           // clear of the card pager dots
   EXPECT_TRUE(p.hintY > 94 + 4 && p.hintY + 8 < 113);                                  // inside the frame, above the sprite
@@ -195,9 +195,10 @@ static void testBattleHitZones() {
 }
 
 static void testGameCloseAndResultSkip() {
-  EXPECT_TRUE(gameCloseHit(0) && gameCloseHit(71) && !gameCloseHit(72) && !gameCloseHit(300));
+  EXPECT_TRUE(gameCloseHit(GAME_CLOSE_CHIP_X + 5, GAME_CLOSE_CHIP_Y + 5) && !gameCloseHit(233, 40) && !gameCloseHit(150, 120));
+  EXPECT_TRUE(GAME_CLOSE_CHIP_W >= 60 && GAME_CLOSE_CHIP_H >= 28);
   EXPECT_TRUE(rectInsideCircle(GAME_CLOSE_CHIP_X, GAME_CLOSE_CHIP_Y, GAME_CLOSE_CHIP_W, GAME_CLOSE_CHIP_H, 228));
-  EXPECT_TRUE(GAME_CLOSE_CHIP_Y + GAME_CLOSE_CHIP_H <= 26);  // clear of the score (drawn from y 26)
+  EXPECT_TRUE(GAME_CLOSE_CHIP_X + GAME_CLOSE_CHIP_W + GAME_CLOSE_SLACK <= 179);  // clear of the size-3 game titles that start at x 179
   // a 4 s result that ends at t=10000: protected for the first second, then a tap closes it
   const uint32_t until = 10000;
   EXPECT_TRUE(!gameResultSkippable(6000, until, GAME_RESULT_MS, GAME_RESULT_PROTECT_MS));   // result just started
