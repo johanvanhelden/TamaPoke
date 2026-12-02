@@ -39,7 +39,7 @@ plain version.
 - Installing 1.0.0 or later over an older save no longer asks for Erase device: the firmware already starts a fresh pet by itself. README and the 1.0.0 compatibility note say so. Docs only.
 - A pet that is ready for a second evolution right after the first no longer shows the EVOLVE button over the evolution animation; the offer appears once the animation ends. Saves are unchanged.
 - UI polish from a screen-by-screen review: the sun and moon sit right of the title, the title has a dark outline, secondary text is darker, the battle header and HP bars sit inside the circle with fixed-size names, minigames get a standard X button (60x28) at the top left, the Pokedex filters are two big tap-to-cycle chips, and the Medals, Box, Adventure, egg, evolve, region and volume screens are tidied (the emote bubble keeps clear of the Adventure tab). The headless emulator also has a `--settle` option for early animation frames. Saves are unchanged.
-- Agent tooling moved from GitHub Copilot to Claude Code (`CLAUDE.md`, `.claude/`), CI runs `make validate` (native tests, hook tests, docs check) and only the deploy job gets Pages write rights, and the minigames are named in code instead of numbered. Saves are unchanged.
+- Agent tooling moved from GitHub Copilot to Claude Code (`CLAUDE.md`, `.claude/`), CI runs `make validate` (native tests, hook tests, docs check) and only the deploy job gets Pages write rights, read-only `gh` is allowed for agents (writes to GitHub stay blocked), and the minigames are named in code instead of numbered. Saves are unchanged.
 
 ## [1.0.2] - 2026-11-28
 

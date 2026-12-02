@@ -2,7 +2,8 @@
 """Claude Code PreToolUse guardrail for agent shell commands (not a security boundary).
 
 Denies recurring mistakes in this project:
-- `gh` (GitHub CLI): the owner does not want it used; read-only GitHub data comes from plain `curl`.
+- `gh` (GitHub CLI) commands that write to GitHub (create, merge, comment, release, api writes, ...):
+  the owner does those or approves them first. Read-only `gh` is fine.
 - `git push`: the developer reviews and pushes.
 - `esptool` erase commands: erasing the flash wipes the pet's save (NVS).
 - `find /...`, which crawls the slow Windows mount under WSL.
@@ -30,9 +31,23 @@ KEYWORD_SEPARATORS = {"{", "}", "!", "then", "do", "else"}
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 
 GH_REASON = (
-    "Blocked: `gh` is not used in this project. Use plain `git` for local history and plain `curl` "
-    "on the public GitHub API for read-only data (see AGENTS.md); ask the owner for anything that writes."
+    "Blocked: this `gh` command can write to GitHub. Only read-only `gh` is allowed (view, list, diff, "
+    "checks, status, `api` GET); ask the owner for anything that writes (see AGENTS.md)."
 )
+# Read-only gh subcommands; everything else is treated as a possible write.
+GH_READ_ONLY = {
+    "pr": {"view", "list", "diff", "checks", "status"},
+    "issue": {"view", "list", "status"},
+    "run": {"view", "list", "watch", "download"},
+    "workflow": {"view", "list"},
+    "release": {"view", "list", "download"},
+    "repo": {"view"},
+    "auth": {"status"},
+    "search": None,
+    "status": None,
+}
+GH_VALUE_FLAGS = {"-R", "--repo"}
+GH_API_WRITE_FLAGS = {"-f", "-F", "--field", "--raw-field", "--input"}
 PUSH_REASON = "Blocked: never push. The developer reviews and pushes. See AGENTS.md."
 ERASE_REASON = (
     "Blocked: erasing the flash wipes the pet's save (NVS). Flash with 'Erase device' off, "
@@ -64,6 +79,41 @@ def segments(tokens):
         yield current
 
 
+def gh_reason(arguments):
+    rest = list(arguments)
+    while rest and rest[0].startswith("-"):
+        flag = rest.pop(0)
+        if flag in GH_VALUE_FLAGS and rest:
+            rest.pop(0)
+    if not rest:
+        return None
+    group = rest[0]
+    if group == "api":
+        api_args = rest[1:]
+        if api_args and api_args[0] == "graphql":
+            return GH_REASON
+        for position, argument in enumerate(api_args):
+            if argument in GH_API_WRITE_FLAGS or argument.split("=")[0] in GH_API_WRITE_FLAGS:
+                return GH_REASON
+            method = None
+            if argument in {"-X", "--method"} and position + 1 < len(api_args):
+                method = api_args[position + 1]
+            elif argument.startswith("--method="):
+                method = argument.split("=", 1)[1]
+            elif argument.startswith("-X") and len(argument) > 2:
+                method = argument[2:]
+            if method is not None and method.upper() != "GET":
+                return GH_REASON
+        return None
+    if group not in GH_READ_ONLY:
+        return GH_REASON
+    allowed = GH_READ_ONLY[group]
+    if allowed is None:
+        return None
+    action = rest[1] if len(rest) > 1 else ""
+    return None if action in allowed else GH_REASON
+
+
 def check_segment(words, depth):
     index = 0
     while index < len(words):
@@ -88,7 +138,7 @@ def check_segment(words, depth):
 
     name = os.path.basename(word)
     if name == "gh":
-        return GH_REASON
+        return gh_reason(arguments)
 
     if name == "git" and "push" in arguments[:4]:
         return PUSH_REASON

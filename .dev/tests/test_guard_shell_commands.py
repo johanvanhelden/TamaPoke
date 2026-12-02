@@ -16,16 +16,19 @@ def decision(command):
 
 
 class GuardShellCommandsTest(unittest.TestCase):
-    def test_denies_gh_push_erase_and_root_find(self):
+    def test_denies_gh_writes_push_erase_and_root_find(self):
         for command in (
-            "gh repo view foo/bar",
-            "cd x && gh api user",
+            "gh pr create --fill",
+            "gh pr merge 3",
+            "gh release create johan-v1.1.0",
+            "gh api -X POST repos/o/r/issues",
+            "gh api repos/o/r/issues -f title=x",
             "git push origin main",
             "git -C . push",
             "esptool.py --port /dev/ttyACM0 erase_flash",
             "python3 -m esptool erase-flash",
             "find / -name '*.ino'",
-            "bash -c 'gh pr list'",
+            "bash -c 'gh pr comment 3 -b hi'",
         ):
             with self.subTest(command=command):
                 self.assertEqual(decision(command), "deny")
@@ -39,6 +42,9 @@ class GuardShellCommandsTest(unittest.TestCase):
             "find . -name '*.cpp'",
             "esptool.py --port /dev/ttyACM0 write_flash 0x0 app.bin",
             "echo gh",
+            "gh pr view 3",
+            "gh -R owner/repo run list",
+            "cd x && gh api repos/o/r/actions/runs",
         ):
             with self.subTest(command=command):
                 self.assertIsNone(decision(command))
