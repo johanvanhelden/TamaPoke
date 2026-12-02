@@ -28,6 +28,12 @@ plain version.
 
 ## [Unreleased]
 
+### Changed
+
+- Fast taps no longer make sounds lag behind: the amplifier stays on while more sounds wait, so only the first sound of a run has the warm-up silence (later ones get a short gap), and a full sound queue drops the new sound instead of briefly stalling the screen. Which sounds play and their loudness are unchanged. Saves are unchanged.
+- Installing 1.0.0 or later over an older save no longer asks for Erase device: the firmware already starts a fresh pet by itself. README and the 1.0.0 compatibility note say so. Docs only.
+- Agent tooling moved from GitHub Copilot to Claude Code (`CLAUDE.md`, `.claude/`), CI runs `make validate` (native tests, hook tests, docs check) and only the deploy job gets Pages write rights, and the minigames are named in code instead of numbered. Saves are unchanged.
+
 ## [1.0.2] - 2026-11-28
 
 ### Changed
@@ -113,8 +119,8 @@ plain version.
 
 ### Compatibility
 
-- Saves: **1.0.0 breaks saves. Flash it with Erase device on the first time** (coming from
-  fork `0.1.0`, `0.2.0` or from upstream). The save now carries a format version (NVS key
+- Saves: **1.0.0 breaks saves** (coming from fork `0.1.0`, `0.2.0` or from upstream). Erase
+  device is not needed: the save now carries a format version (NVS key
   `savever`); a save with a missing or different version is cleared and a fresh pet starts,
   so a board that is flashed without erasing also starts clean. From 1.0.0 on, minor and patch
   versions keep saves compatible; a save-breaking release needs a new major version.

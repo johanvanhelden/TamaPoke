@@ -132,6 +132,7 @@ static void playSpeciesChirp(uint16_t dex) {
 
 static void audioTask(void *) {
   AudioEvent event;
+  bool ampOn = false;
   for (;;) {
     if (!xQueueReceive(gQ, &event, portMAX_DELAY) || !gReady) continue;
     bool isMasterTest = event.kind == AUDIO_EVENT_SFX_TEST_MASTER && event.value < SFX_COUNT;
@@ -140,9 +141,14 @@ static void audioTask(void *) {
     bool isChirp = event.kind == AUDIO_EVENT_CHIRP && event.value >= 1 && event.value <= DEX_COUNT;
     if (isSfx || isChirp) {
       gBusy = true;
-      digitalWrite(PA, HIGH);  // enciende el amplificador
-      delay(8);                // deja que arranque
-      playSilence(SFX_LEAD_IN_MS);  // clocks run and the amp settles before audible data
+      if (!ampOn) {
+        digitalWrite(PA, HIGH);  // enciende el amplificador
+        delay(8);                // deja que arranque
+        playSilence(SFX_LEAD_IN_MS);  // clocks run and the amp settles before audible data
+        ampOn = true;
+      } else {
+        playSilence(SFX_GAP_MS);  // back-to-back sounds stay apart without paying the warm-up again
+      }
       gPlayCat = isMasterTest ? (uint8_t)VOLCAT_COUNT : (isSfx ? SFX_CATEGORY[event.value] : (uint8_t)VOLCAT_PET);
       if (isSfx) {
         const SfxDef &d = SFX[event.value];
@@ -150,8 +156,12 @@ static void audioTask(void *) {
       } else {
         playSpeciesChirp(event.value);
       }
-      delay(90);  // deja salir la cola del DMA antes de cortar
-      digitalWrite(PA, LOW);                 // apaga el amp entre sonidos (evita siseo)
+      // Keep the amp on while more sounds wait, so fast taps do not queue up a warm-up each.
+      if (uxQueueMessagesWaiting(gQ) == 0) {
+        delay(90);  // deja salir la cola del DMA antes de cortar
+        digitalWrite(PA, LOW);                 // apaga el amp entre sonidos (evita siseo)
+        ampOn = false;
+      }
       gBusy = false;
     }
   }
@@ -190,7 +200,7 @@ void sfxPlay(uint8_t id) {
   if (!gReady || gVol == 0 || !gQ || id >= SFX_COUNT || gCatVol[SFX_CATEGORY[id]] == 0) return;
 
   AudioEvent event = { AUDIO_EVENT_SFX, id };
-  xQueueSend(gQ, &event, pdMS_TO_TICKS(28));
+  xQueueSend(gQ, &event, 0);  // a full queue drops the sound instead of stalling loop()
 }
 
 void audioSetVolume(uint8_t pct) { gVol = pct > 100 ? 100 : pct; }
@@ -229,5 +239,5 @@ void speciesChirpPlay(int16_t dex, bool force) {
   if (gLastChirpAt && now - gLastChirpAt < cooldown) return;
   gLastChirpAt = now;
   AudioEvent event = { AUDIO_EVENT_CHIRP, (uint16_t)dex };
-  xQueueSend(gQ, &event, pdMS_TO_TICKS(28));
+  xQueueSend(gQ, &event, 0);  // a full queue drops the sound instead of stalling loop()
 }

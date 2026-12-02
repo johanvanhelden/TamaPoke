@@ -35,7 +35,7 @@ Then the developer opens `http://127.0.0.1:8000/` (`/dev.html` for the debug flo
 
 ## GitHub Pages
 
-`.github/workflows/pages.yml` runs `make test`, then `tools/build_pages.sh`, then deploys the result on every push to `johan` (or manually via workflow_dispatch). The script compiles the public release profile (`TAMAPOKE_GEN3_RELEASE`) and assembles the site (`index.html` with a commit-pinned manifest and script URL, `installer-gen3.js`, the two sprite packs, the four firmware parts, `build-info.json`, `.nojekyll`).
+`.github/workflows/pages.yml` runs `make validate` (native tests, hook tests, docs check), then `tools/build_pages.sh`, then deploys the result on every push to `johan` (or manually via workflow_dispatch). The script compiles the public release profile (`TAMAPOKE_GEN3_RELEASE`) and assembles the site (`index.html` with a commit-pinned manifest and script URL, `installer-gen3.js`, the two sprite packs, the four firmware parts, `build-info.json`, `.nojekyll`).
 
 The script also brands the generated page as the johan fork build (title, upstream base version and commit, links to the repository, changelog and upstream) with guarded substitutions; `web/index.html` stays the unbranded upstream-style page.
 

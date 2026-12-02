@@ -25,9 +25,9 @@ Code, identifiers, comments, commit messages and docs are US English. Firmware U
 
 ## Review focus
 
-There is no CI for the firmware, so review what no tool checks:
+CI (`.github/workflows/pages.yml`) only runs `make validate` and compiles the release firmware; it never runs the firmware. Review what no tool checks:
 
-- **Save safety:** changes to `Pet` persistence or NVS keys must stay backward compatible within a major version (check version and size handling and `SAVE_FORMAT`). A break is only allowed with a MAJOR bump, announced under "Compatibility" in the changelog and in the README (Erase device on). Never break a save by accident.
+- **Save safety:** changes to `Pet` persistence or NVS keys must stay backward compatible within a major version (check version and size handling and `SAVE_FORMAT`). A break is only allowed with a MAJOR bump, announced under "Compatibility" in the changelog and in the README, with a `SAVE_FORMAT` bump so old saves are cleared without Erase device. Never break a save by accident.
 - **Native tests:** logic changes in `pet.cpp`, `battle.cpp`, `dex.h` or `i18n.cpp` have a matching test in `tests/`.
 - **Hardware assumptions:** timing, I2C use, memory and power changes that the emulator cannot show; call them out for a hardware check.
 - **Installer consistency:** version strings, manifests and sprite-pack requirements agree (see `AGENTS.md`).

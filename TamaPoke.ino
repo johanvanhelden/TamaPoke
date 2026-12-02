@@ -54,7 +54,7 @@
 #elif defined(TAMAPOKE_GEN3_RELEASE)
 #define FW_VERSION "1.0.2"
 #else
-#define FW_VERSION "1.35.3-soft-step"
+#error "Build profile missing: define TAMAPOKE_LOCAL_TEST or TAMAPOKE_GEN3_RELEASE"
 #endif
 
 Arduino_DataBus *bus = new Arduino_ESP32QSPI(
@@ -169,7 +169,7 @@ uint8_t pendingCueSfx = 0xFF;
 // minijuego "toques": mantener la pokeball en el aire
 bool gameOpen = false;
 bool gameMenuOpen = false;
-uint8_t gameMode = 0;  // 0 ball, 1 catch, 2 memo, 3 clean, 4 type, 5 lanes, 6 fishing
+uint8_t gameMode = GAMEMODE_BALL;  // GAMEMODE_* (games_ui.h)
 uint8_t gamePickPage = 0;     // page of the minigame picker (index into GAME_INFO)
 LanesState lanes;             // lanes minigame (lanes.h)
 FishState fish;               // fishing minigame (fishing.h)
@@ -571,7 +571,7 @@ void maybePlayAmbientSound(uint32_t now) {
 uint16_t renderIntervalMs() {
   if (screenOff) return 5000;
   if (battleOpen) return battleResolved ? 320 : 190;
-  if (gameOpen) return (gameMode == 5 || gameMode == 7 || gameMode == 8) ? 85 : 115;
+  if (gameOpen) return (gameMode == GAMEMODE_LANES || gameMode == GAMEMODE_TILT || gameMode == GAMEMODE_RHYTHM) ? 85 : 115;
   if (sackOpen) return 115;
   if (sliderDrag) return 70;
   if (adventureOpen && adventureRevealOn) return 60;
@@ -663,7 +663,7 @@ void loop() {
   maybePlayAmbientSound(now);
 
   uint16_t imuMs = screenOff ? 70 : (dimStage ? 60 : 40);
-  if (gameOpen && gameMode == 7) imuMs = 25;  // tilt minigame: freshest accelerometer samples
+  if (gameOpen && gameMode == GAMEMODE_TILT) imuMs = 25;  // tilt minigame: freshest accelerometer samples
   imuPoll(now, imuMs);
   uint32_t stepsBefore = pet.stepsToday;
   uint32_t stepDayBefore = pet.stepDay;
@@ -1153,16 +1153,16 @@ void handleTouch() {
     swallowGesture = (dimStage > 0) || screenOff;  // si estaba a oscuras, solo despierta
     screenOff = false;
     lastInteract = millis();
-    if (!swallowGesture && gameOpen && gameMode == 0) {
+    if (!swallowGesture && gameOpen && gameMode == GAMEMODE_BALL) {
       gameTap(x, y);         // ball: cuenta al tocar, no al soltar
       swallowGesture = true; // evita doble tap al levantar el dedo
-    } else if (!swallowGesture && gameOpen && gameMode == 1) {
+    } else if (!swallowGesture && gameOpen && gameMode == GAMEMODE_CATCH) {
       gameTap(x, y);         // catch (reflex): counts on touch, not release; gameTap handles result skipping
       swallowGesture = true; // evita doble tap al levantar el dedo
-    } else if (!swallowGesture && gameOpen && (gameMode == 6 || gameMode == 8)) {
+    } else if (!swallowGesture && gameOpen && (gameMode == GAMEMODE_FISH || gameMode == GAMEMODE_RHYTHM)) {
       gameTap(x, y);         // fishing / rhythm: the timing counts from the touch, not the release
       swallowGesture = true;
-    } else if (!swallowGesture && gameOpen && gameMode == 7 && !gameCloseHit(y)) {
+    } else if (!swallowGesture && gameOpen && gameMode == GAMEMODE_TILT && !gameCloseHit(y)) {
       tiltTouchOn = true;    // tilt: a finger on the plate steers when there is no IMU
       tiltTouchX = x;
       tiltTouchY = y;
@@ -1175,7 +1175,7 @@ void handleTouch() {
       tiltTouchX = x;
       tiltTouchY = y;
     }
-    if (gameOpen && gameMode == 5 && !swallowGesture && abs(tXl - tX0) > 50 && abs(tYl - tY0) < 70) {
+    if (gameOpen && gameMode == GAMEMODE_LANES && !swallowGesture && abs(tXl - tX0) > 50 && abs(tYl - tY0) < 70) {
       lanesSwipeStep(tXl - tX0);  // lanes: a sideways drag changes lane at once
       swallowGesture = true;
     }
@@ -1189,7 +1189,7 @@ void handleTouch() {
       holdFired = true;
     }
   } else if (wasPressed) {  // levanta el dedo: resolver gesto
-    if (tiltTouchOn && gameOpen && gameMode == 7 && !gameOverUntil && tiltUseImu && !tiltCal.active) {
+    if (tiltTouchOn && gameOpen && gameMode == GAMEMODE_TILT && !gameOverUntil && tiltUseImu && !tiltCal.active) {
       tiltCalibBegin(tiltCal, TILT_CALIB_RECENTER_MS);  // tap on the plate: new zero at the current pose
       tilt.vx = tilt.vy = tilt.fx = tilt.fy = 0;
     }
@@ -1318,15 +1318,15 @@ static bool inRect(int16_t x, int16_t y, int rx, int ry, int rw, int rh);  // de
 
 void startGameByMode(uint8_t mode) {
   switch (mode) {
-    case 0: startGame(); break;
-    case 1: startCatchGame(); break;
-    case 2: startMemoGame(); break;
-    case 3: startCleanGame(); break;
-    case 4: startTypeGame(); break;
-    case 5: startLanesGame(); break;
-    case 6: startFishGame(); break;
-    case 7: startTiltGame(); break;
-    case 8: startRhythmGame(); break;
+    case GAMEMODE_BALL: startGame(); break;
+    case GAMEMODE_CATCH: startCatchGame(); break;
+    case GAMEMODE_MEMO: startMemoGame(); break;
+    case GAMEMODE_CLEAN: startCleanGame(); break;
+    case GAMEMODE_TYPE: startTypeGame(); break;
+    case GAMEMODE_LANES: startLanesGame(); break;
+    case GAMEMODE_FISH: startFishGame(); break;
+    case GAMEMODE_TILT: startTiltGame(); break;
+    case GAMEMODE_RHYTHM: startRhythmGame(); break;
   }
 }
 
@@ -2327,7 +2327,7 @@ void startGame() {
   if (pet.isEgg() || pet.sleeping || pet.ceremony) return;
   gameMenuOpen = false;
   gameOpen = true;
-  gameMode = 0;
+  gameMode = GAMEMODE_BALL;
   gameOverUntil = 0;
   gameScore = 0;
   gameMisses = 0;
@@ -2355,7 +2355,7 @@ void startCatchGame() {
   if (pet.isEgg() || pet.sleeping || pet.ceremony) return;
   gameMenuOpen = false;
   gameOpen = true;
-  gameMode = 1;
+  gameMode = GAMEMODE_CATCH;
   gameOverUntil = 0;
   gameScore = 0;
   gameMisses = 0;
@@ -2381,7 +2381,7 @@ void startMemoGame() {
   if (pet.isEgg() || pet.sleeping || pet.ceremony) return;
   gameMenuOpen = false;
   gameOpen = true;
-  gameMode = 2;
+  gameMode = GAMEMODE_MEMO;
   gameOverUntil = 0;
   gameScore = 0;
   gameNewHi = false;
@@ -2410,7 +2410,7 @@ void startCleanGame() {
   if (pet.isEgg() || pet.sleeping || pet.ceremony) return;
   gameMenuOpen = false;
   gameOpen = true;
-  gameMode = 3;
+  gameMode = GAMEMODE_CLEAN;
   gameOverUntil = 0;
   gameScore = 0;
   gameMisses = 0;
@@ -2461,7 +2461,7 @@ void startTypeGame() {
   if (pet.isEgg() || pet.sleeping || pet.ceremony) return;
   gameMenuOpen = false;
   gameOpen = true;
-  gameMode = 4;
+  gameMode = GAMEMODE_TYPE;
   gameOverUntil = 0;
   gameScore = 0;
   gameMisses = 0;
@@ -2479,7 +2479,7 @@ void startLanesGame() {
   if (pet.isEgg() || pet.sleeping || pet.ceremony) return;
   gameMenuOpen = false;
   gameOpen = true;
-  gameMode = 5;
+  gameMode = GAMEMODE_LANES;
   gameOverUntil = 0;
   gameScore = 0;
   gameMisses = 0;
@@ -2495,7 +2495,7 @@ void startFishGame() {
   if (pet.isEgg() || pet.sleeping || pet.ceremony) return;
   gameMenuOpen = false;
   gameOpen = true;
-  gameMode = 6;
+  gameMode = GAMEMODE_FISH;
   gameOverUntil = 0;
   gameScore = 0;
   gameMisses = 0;
@@ -2510,7 +2510,7 @@ void startTiltGame() {
   if (pet.isEgg() || pet.sleeping || pet.ceremony) return;
   gameMenuOpen = false;
   gameOpen = true;
-  gameMode = 7;
+  gameMode = GAMEMODE_TILT;
   gameOverUntil = 0;
   gameScore = 0;
   gameMisses = 0;
@@ -2531,7 +2531,7 @@ void startRhythmGame() {
   if (pet.isEgg() || pet.sleeping || pet.ceremony) return;
   gameMenuOpen = false;
   gameOpen = true;
-  gameMode = 8;
+  gameMode = GAMEMODE_RHYTHM;
   gameOverUntil = 0;
   gameScore = 0;
   gameMisses = 0;
@@ -2563,35 +2563,35 @@ void gameTap(int16_t x, int16_t y) {
     if (gameResultSkippable(millis(), gameOverUntil, GAME_RESULT_MS, GAME_RESULT_PROTECT_MS)) gameOverUntil = millis();
     return;
   }
-  if (gameMode == 7) {
+  if (gameMode == GAMEMODE_TILT) {
     if (!gameOverUntil && gameCloseHit(y)) { gameOpen = false; sfxPlay(SFX_TAP); }  // the plate itself is steered by tilt or drag
     return;
   }
-  if (gameMode == 8) {
+  if (gameMode == GAMEMODE_RHYTHM) {
     rhythmGameTap(x, y);
     return;
   }
-  if (gameMode == 5) {
+  if (gameMode == GAMEMODE_LANES) {
     lanesTap(x, y);
     return;
   }
-  if (gameMode == 6) {
+  if (gameMode == GAMEMODE_FISH) {
     fishGameTap(x, y);
     return;
   }
-  if (gameMode == 1) {
+  if (gameMode == GAMEMODE_CATCH) {
     catchTap(x, y);
     return;
   }
-  if (gameMode == 2) {
+  if (gameMode == GAMEMODE_MEMO) {
     memoTap(x, y);
     return;
   }
-  if (gameMode == 3) {
+  if (gameMode == GAMEMODE_CLEAN) {
     cleanTap(x, y);
     return;
   }
-  if (gameMode == 4) {
+  if (gameMode == GAMEMODE_TYPE) {
     typeTap(x, y);
     return;
   }
@@ -2751,7 +2751,7 @@ void typeTap(int16_t x, int16_t y) {
   }
 }
 
-// ---------- lanes minigame (gameMode 5): swipe to change lane, tap your lane to shield ----------
+// ---------- lanes minigame (GAMEMODE_LANES): swipe to change lane, tap your lane to shield ----------
 
 static const int16_t LANE_X[LANES_COUNT] = { 133, 233, 333 };
 
@@ -2894,7 +2894,7 @@ void renderLanesGame() {
   flushStampedFrame();
 }
 
-// ---------- fishing minigame (gameMode 6): cast, wait for the bite, tap fast ----------
+// ---------- fishing minigame (GAMEMODE_FISH): cast, wait for the bite, tap fast ----------
 
 void finishFishGame() {
   gameScore = fish.score > 255 ? 255 : (uint8_t)fish.score;
@@ -3023,7 +3023,7 @@ void renderFishGame() {
   flushStampedFrame();
 }
 
-// ---------- tilt minigame (gameMode 7): roll the ball into the goal, avoid the holes ----------
+// ---------- tilt minigame (GAMEMODE_TILT): roll the ball into the goal, avoid the holes ----------
 
 void finishTiltGame() {
   gameScore = tilt.score > 255 ? 255 : (uint8_t)tilt.score;
@@ -3132,7 +3132,7 @@ void renderTiltGame() {
   flushStampedFrame();
 }
 
-// ---------- rhythm minigame (gameMode 8): tap the lane when the note reaches the line ----------
+// ---------- rhythm minigame (GAMEMODE_RHYTHM): tap the lane when the note reaches the line ----------
 
 #define RHY_TOP_Y 112
 #define RHY_LINE_Y 322
@@ -3668,35 +3668,35 @@ void renderGame() {
   bool night = sceneHour() < 6 || sceneHour() >= 20;
   uint16_t ink = night ? UI_INK_NIGHT : UI_INK;
 
-  if (gameMode == 1) {
+  if (gameMode == GAMEMODE_CATCH) {
     renderCatchGame();
     return;
   }
-  if (gameMode == 2) {
+  if (gameMode == GAMEMODE_MEMO) {
     renderMemoGame();
     return;
   }
-  if (gameMode == 3) {
+  if (gameMode == GAMEMODE_CLEAN) {
     renderCleanGame();
     return;
   }
-  if (gameMode == 4) {
+  if (gameMode == GAMEMODE_TYPE) {
     renderTypeGame();
     return;
   }
-  if (gameMode == 5) {
+  if (gameMode == GAMEMODE_LANES) {
     renderLanesGame();
     return;
   }
-  if (gameMode == 7) {
+  if (gameMode == GAMEMODE_TILT) {
     renderTiltGame();
     return;
   }
-  if (gameMode == 8) {
+  if (gameMode == GAMEMODE_RHYTHM) {
     renderRhythmGame();
     return;
   }
-  if (gameMode == 6) {
+  if (gameMode == GAMEMODE_FISH) {
     renderFishGame();
     return;
   }
@@ -4761,14 +4761,14 @@ static const GameIconFn GAME_ICONS[GAMEICON_COUNT] = {
 
 uint16_t gameHiForMode(uint8_t mode) {
   switch (mode) {
-    case 0: return pet.gameHi;
-    case 1: return pet.catchHi;
-    case 2: return pet.memoHi;
-    case 3: return pet.cleanHi;
-    case 4: return pet.typeHi;
-    case 5: return pet.laneHi;
-    case 7: return pet.tiltHi;
-    case 8: return pet.rhythmHi;
+    case GAMEMODE_BALL: return pet.gameHi;
+    case GAMEMODE_CATCH: return pet.catchHi;
+    case GAMEMODE_MEMO: return pet.memoHi;
+    case GAMEMODE_CLEAN: return pet.cleanHi;
+    case GAMEMODE_TYPE: return pet.typeHi;
+    case GAMEMODE_LANES: return pet.laneHi;
+    case GAMEMODE_TILT: return pet.tiltHi;
+    case GAMEMODE_RHYTHM: return pet.rhythmHi;
     default: return pet.fishHi;
   }
 }
