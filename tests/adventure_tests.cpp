@@ -82,6 +82,9 @@ static void testDestinationsMatchTheRewardTables() {
       EXPECT_TRUE(pet.startExpedition(15, 1000, 99, roll, (ExpeditionSite)dest.site));  // 99: no training luck
       seen |= (uint8_t)(1 << pet.expeditionRewardItem);
     }
+    Pet lucky = hatchedPet(4);
+    EXPECT_TRUE(lucky.startExpedition(15, 1000, 0, 0, (ExpeditionSite)dest.site));  // 0: training luck hits
+    seen |= (uint8_t)(1 << lucky.expeditionRewardItem);
     uint8_t listed = 0;
     for (uint8_t i = 0; i < dest.findCount; i++) listed |= (uint8_t)(1 << dest.finds[i]);
     EXPECT_EQ(seen, listed);
