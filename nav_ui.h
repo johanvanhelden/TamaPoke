@@ -110,9 +110,6 @@ inline int pagerNavHit(int x, int y) {
 // Content that shares a screen with the pager must end above PAGER_DOT_TOP (tests check it).
 #define BOX_PAGER_Y 330        // inner list pager of the Box card (its own pages), ends y 362
 #define BOX_PAGER_H 32
-#define STATS_WILD_Y 286       // Battle card buttons, the last one ends y 360
-#define STATS_TRAIN_Y 324
-#define STATS_BTN_H 36
 #define GAL_CHIP_X 85          // region and filter chips (each cycles on tap), one row above the grid
 #define GAL_CHIP_Y 72
 #define GAL_CHIP_W 146
@@ -267,6 +264,14 @@ struct ProfileRows {
 
 inline ProfileRows profileRows() {
   return { 318, 100, 346, 346 };  // rank and known count share the line at 346
+}
+
+struct UiRect {
+  int16_t x, y, w, h;
+};
+
+inline bool uiRectHit(const UiRect &r, int x, int y) {
+  return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
 }
 
 // True when the whole rectangle lies inside the circle of radius r around (233, 233).

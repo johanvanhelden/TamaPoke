@@ -306,18 +306,10 @@ struct ChestPose {
   bool lidFront;         // the lid's front face is still seen above its inner face
 };
 
-struct AdvRect {
-  int16_t x, y, w, h;
-};
-
-inline bool advRectHit(const AdvRect &r, int x, int y) {
-  return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
-}
-
 // Badge: an untilted rounded tab nested into the left edge. Its outer side lies off screen (x < 0)
 // and the round bezel hides it, so only the inner corners show. Content is centred on
 // ADV_BADGE_CX with at least ADV_BADGE_MARGIN px to the border.
-static const AdvRect ADV_BADGE_TAB = { -24, 94, 124, 92 };
+static const UiRect ADV_BADGE_TAB = { -24, 94, 124, 92 };
 #define ADV_BADGE_RADIUS 12
 #define ADV_BADGE_CX 58          // horizontal middle of the content (centre of the part left of the bezel curve)
 #define ADV_BADGE_MARGIN 8
@@ -328,11 +320,11 @@ static const AdvRect ADV_BADGE_TAB = { -24, 94, 124, 92 };
 
 // Touch target: the tab plus a margin. While a call-to-action button (evolve, farewell, runaway)
 // is on screen, the lower part is cut off so those buttons (y >= 172) keep their touches.
-static const AdvRect ADV_BADGE_HIT = { 0, 84, 108, 126 };
+static const UiRect ADV_BADGE_HIT = { 0, 84, 108, 126 };
 #define ADV_BADGE_HIT_CTA_H 88  // (cut so y stays above 172)
 
 inline bool advBadgeHit(int x, int y, bool ctaShown) {
-  AdvRect r = ADV_BADGE_HIT;
+  UiRect r = ADV_BADGE_HIT;
   if (ctaShown) r.h = ADV_BADGE_HIT_CTA_H;
   return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
 }
@@ -351,7 +343,7 @@ inline bool advInsideCircle(int x, int y, int r) {
 // Page element rows (shared by drawing and touch handling). Everything stays inside the
 // circle of radius 228 around (233, 233) and above the pager dots (y 372).
 enum : uint8_t { ADV_D_NAME = 0, ADV_D_FINDS, ADV_D_CHIP0, ADV_D_CHIP1, ADV_D_CHIP2, ADV_D_GO, ADV_D_HINT, ADV_D_COUNT };
-static const AdvRect ADV_RECTS_DEST[ADV_D_COUNT] = {
+static const UiRect ADV_RECTS_DEST[ADV_D_COUNT] = {
   { 133, 34, 200, 34 },   // place name ribbon
   { 93, 80, 280, 48 },    // find icons
   { 66, 142, 104, 60 },   // chips
@@ -362,7 +354,7 @@ static const AdvRect ADV_RECTS_DEST[ADV_D_COUNT] = {
 };
 
 enum : uint8_t { ADV_T_NAME = 0, ADV_T_TIME, ADV_T_PATH, ADV_T_WALK, ADV_T_CLAIM, ADV_T_NOTE, ADV_T_COUNT };
-static const AdvRect ADV_RECTS_TRIP[ADV_T_COUNT] = {
+static const UiRect ADV_RECTS_TRIP[ADV_T_COUNT] = {
   { 133, 34, 200, 34 },   // place name ribbon
   { 143, 78, 180, 44 },   // time left
   { 70, 138, 326, 64 },   // path with the pet marker
@@ -372,7 +364,7 @@ static const AdvRect ADV_RECTS_TRIP[ADV_T_COUNT] = {
 };
 
 enum : uint8_t { ADV_B_TITLE = 0, ADV_B_TILE0, ADV_B_TILE1, ADV_B_TILE2, ADV_B_TILE3, ADV_B_COUNT };
-static const AdvRect ADV_RECTS_BAG[ADV_B_COUNT] = {
+static const UiRect ADV_RECTS_BAG[ADV_B_COUNT] = {
   { 133, 34, 200, 34 },   // title
   { 62, 88, 168, 92 },    // snack, energy / care, train
   { 236, 88, 168, 92 },
@@ -384,7 +376,7 @@ enum : uint8_t {
   ADV_J_TITLE = 0, ADV_J_TODAY, ADV_J_TOTAL, ADV_J_RANK, ADV_J_BONUS,
   ADV_J_GOAL0, ADV_J_GOAL1, ADV_J_GOAL2, ADV_J_SEALS, ADV_J_SEAL0, ADV_J_SEAL1, ADV_J_SEAL2, ADV_J_COUNT
 };
-static const AdvRect ADV_RECTS_JOURNAL[ADV_J_COUNT] = {
+static const UiRect ADV_RECTS_JOURNAL[ADV_J_COUNT] = {
   { 133, 30, 200, 26 },   // title
   { 80, 70, 148, 42 },    // steps today
   { 238, 70, 148, 42 },   // steps total
@@ -401,7 +393,7 @@ static const AdvRect ADV_RECTS_JOURNAL[ADV_J_COUNT] = {
 
 // Claim reveal (full-screen): title ribbon, the popping item, the chest and the label.
 enum : uint8_t { ADV_R_TITLE = 0, ADV_R_ITEM, ADV_R_CHEST, ADV_R_LABEL, ADV_R_COUNT };
-static const AdvRect ADV_RECTS_REVEAL[ADV_R_COUNT] = {
+static const UiRect ADV_RECTS_REVEAL[ADV_R_COUNT] = {
   { 124, 34, 218, 34 },   // site name, or the walk bonus title
   { 173, 76, 120, 108 },  // the item pops up here
   { 184, 200, 98, 84 },   // chest at scale 7 (14 x 12 units)
@@ -410,9 +402,9 @@ static const AdvRect ADV_RECTS_REVEAL[ADV_R_COUNT] = {
 #define ADV_REVEAL_CHEST_SCALE 7
 
 // Pager row (the settings/picker pager): previous / close / next.
-static const AdvRect ADV_NAV_PREV = { 126, 392, 56, 44 };
-static const AdvRect ADV_NAV_CLOSE = { 190, 392, 86, 44 };
-static const AdvRect ADV_NAV_NEXT = { 284, 392, 56, 44 };
+static const UiRect ADV_NAV_PREV = { 126, 392, 56, 44 };
+static const UiRect ADV_NAV_CLOSE = { 190, 392, 86, 44 };
+static const UiRect ADV_NAV_NEXT = { 284, 392, 56, 44 };
 #define ADV_DOTS_Y 372
 
 // Largest text size (2 or 1) at which `chars` characters (6 px per size step) fit in widthPx.

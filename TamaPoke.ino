@@ -32,6 +32,7 @@
 #include "settings_ui.h"
 #include "nav_ui.h"
 #include "adventure_ui.h"
+#include "main_ui.h"
 #include "games_ui.h"
 #include "help_guide.h"
 #include "lanes.h"
@@ -169,6 +170,7 @@ uint8_t pendingCueSfx = 0xFF;
 // minijuego "toques": mantener la pokeball en el aire
 bool gameOpen = false;
 bool gameMenuOpen = false;
+bool battlePanelOpen = false;  // Pokeball button: WILD BATTLE / TRAIN card over the main screen
 uint8_t gameMode = GAMEMODE_BALL;  // GAMEMODE_* (games_ui.h)
 uint8_t gamePickPage = 0;     // page of the minigame picker (index into GAME_INFO)
 LanesState lanes;             // lanes minigame (lanes.h)
@@ -317,9 +319,9 @@ struct Btn {
 };
 Btn buttons[4] = {
   { 140, 390, SPR_ICON_FOOD },   // comer
-  { 202, 404, SPR_ICON_PLAY },   // jugar
-  { 264, 404, SPR_ICON_LIGHT },  // luz
-  { 326, 390, SPR_ICON_CLEAN },  // bano
+  { 202, 404, SPR_ICON_PLAY },   // battle panel; row follows the day: eat, train, wash, sleep
+  { 326, 390, SPR_ICON_LIGHT },  // luz
+  { 264, 404, SPR_ICON_CLEAN },  // bano
 };
 #define BTN_HALF 26  // boton de 52x52
 #define BTN_HIT 36   // radio tactil (un poco mas generoso)
@@ -523,7 +525,7 @@ bool mainScreenReadyForAmbientSound() {
   if (screenOff || dimStage > 0) return false;
   if (pet.awaitingStarter() || pet.isEgg() || pet.sleeping || pet.ceremony) return false;
   if (battleOpen || gameOpen || gameMenuOpen || sackOpen || cardOpen || galleryOpen || kbOpen || clockOpen || helpOpen || adventureOpen) return false;
-  if (feedMenuUntil || confirmUntil || choiceKind || bathUntil || wildPromptUntil || petEventUntil) return false;
+  if (feedMenuUntil || confirmUntil || choiceKind || battlePanelOpen || bathUntil || wildPromptUntil || petEventUntil) return false;
   if (pet.evolving() || pet.wantEvolveButton() || pet.canRunawayNow() || pet.wantFarewellButton()) return false;
   return true;
 }
@@ -588,7 +590,7 @@ bool lightSleepAllowed(uint32_t now) {
   if (!screenOff && now - lastInteract < 1500UL) return false;
   if (wasPressed || gTouchIrq || deadlineActive(now, ignoreTouchUntil)) return false;
   if (gameOpen || sackOpen || battleOpen || bathUntil) return false;
-  if (pet.awaitingStarter() || feedMenuUntil || confirmUntil || choiceKind || wildPromptUntil || petEventUntil) return false;
+  if (pet.awaitingStarter() || feedMenuUntil || confirmUntil || choiceKind || battlePanelOpen || wildPromptUntil || petEventUntil) return false;
   if (pet.evolving() || pet.ceremony || pet.eating() || pet.showHeart()) return false;
   if (galleryOpen || cardOpen || kbOpen || clockOpen || helpOpen || gameMenuOpen || adventureOpen) return false;
   return true;
@@ -1181,7 +1183,7 @@ void handleTouch() {
     }
     // pulsacion larga sin moverse sobre el bicho -> dialogo de soltar
     if (!holdFired && !swallowGesture && !galleryOpen && !cardOpen && !kbOpen && !clockOpen && !helpOpen && !adventureOpen && millis() - tStart > 3000 &&
-        !gameOpen && !battleOpen && !gameMenuOpen && !sackOpen && !feedMenuUntil && !choiceKind && !wildPromptUntil &&
+        !gameOpen && !battleOpen && !gameMenuOpen && !sackOpen && !feedMenuUntil && !choiceKind && !battlePanelOpen && !wildPromptUntil &&
         !pet.awaitingStarter() &&
         abs(tXl - tX0) < 30 && abs(tYl - tY0) < 30 && inPetZone(tX0, tY0) &&
         !pet.isEgg() && !confirmUntil && !pet.ceremony) {
@@ -1222,6 +1224,9 @@ void cleanTap(int16_t x, int16_t y);
 void typeTap(int16_t x, int16_t y);
 uint32_t expeditionNowEpoch();
 bool inAdventureBadgeHit(int16_t x, int16_t y);
+bool inGamesTabHit(int16_t x, int16_t y);
+void drawGamesTab();
+void drawBattlePanel();
 void openAdventure();
 void closeAdventure();
 void adventureGoPage(int dir);
@@ -1230,11 +1235,12 @@ void renderAdventure();
 void drawAdventureBadge();
 
 void galleryBackStep();  // prototype
+void closeBattlePanel();
 
 // A prompt on the main screen (feed menu, release dialog, evolve/farewell dialogs) owns the touch:
 // the global swipes (settings, cards, Pokedex) must not open anything underneath it.
 bool mainModalOpen() {
-  return feedMenuUntil || confirmUntil || choiceKind;
+  return feedMenuUntil || confirmUntil || choiceKind || battlePanelOpen;
 }
 
 void onSwipeV(int dir) {
@@ -1242,6 +1248,7 @@ void onSwipeV(int dir) {
   if (pet.awaitingStarter()) return;  // bloqueado durante la eleccion de inicial
   if (wildPromptUntil && deadlineActive(millis(), wildPromptUntil)) return;
   if (wildPromptUntil) wildPromptUntil = 0;
+  if (battlePanelOpen) { closeBattlePanel(); return; }
   if (gameMenuOpen) return;
   if (galleryOpen) { galleryBackStep(); return; }  // vertical swipe: one level back
   if (gameOpen || kbOpen || sackOpen || battleOpen || pet.ceremony) return;
@@ -1273,6 +1280,7 @@ void onSwipe(int dir) {
   if (pet.awaitingStarter()) return;  // bloqueado durante la eleccion de inicial
   if (wildPromptUntil && deadlineActive(millis(), wildPromptUntil)) return;
   if (wildPromptUntil) wildPromptUntil = 0;
+  if (battlePanelOpen) { closeBattlePanel(); return; }
   if (gameMenuOpen) { pickerGoPage(dir > 0 ? -1 : 1); return; }
   if (clockOpen) { settingsGoPage(dir > 0 ? -1 : 1); return; }
   if (adventureOpen) { adventureGoPage(dir > 0 ? -1 : 1); return; }
@@ -1355,6 +1363,35 @@ void pickerTap(int16_t x, int16_t y) {
   if (inRect(x, y, PICK_PLAY_X, PICK_PLAY_Y, PICK_PLAY_W, PICK_PLAY_H)) {
     lockTouchBrief(140);
     startGameByMode(GAME_INFO[gamePickPage].mode);
+  }
+}
+
+void openGamePicker() {
+  gameMenuOpen = true;
+  if (gamePickPage >= GAME_COUNT) gamePickPage = 0;
+  gameMenuDirty = true;
+  lockTouchBrief();
+}
+
+void closeBattlePanel() {
+  battlePanelOpen = false;
+  markUiDirty();
+  lockTouchBrief();
+  sfxPlay(SFX_TAP);
+}
+
+// Same entry points and guards as the two buttons the Battle card used to have.
+void battlePanelTap(int16_t x, int16_t y) {
+  int hit = battlePanelHit(x, y);
+  if (hit == BPANEL_CLOSE) {
+    closeBattlePanel();
+  } else if (hit == BPANEL_WILD || hit == BPANEL_TRAIN) {
+    if (pet.sleeping) { sfxPlay(SFX_DENY); return; }
+    battlePanelOpen = false;
+    markUiDirty();
+    lockTouchBrief();
+    if (hit == BPANEL_WILD) startBattle();
+    else startSack();
   }
 }
 
@@ -1468,16 +1505,6 @@ void onTap(int16_t x, int16_t y) {
           }
         }
       }
-    } else if (cardPage == 4 && y >= STATS_WILD_Y - 4 && y < STATS_WILD_Y + STATS_BTN_H + 3 && x >= 82 && x <= 384) {
-      cardOpen = false;
-      markUiDirty();
-      lockTouchBrief();
-      startBattle();
-    } else if (cardPage == 4 && y >= STATS_TRAIN_Y - 3 && y < STATS_TRAIN_Y + STATS_BTN_H + 4 && x >= 82 && x <= 384) {
-      cardOpen = false;            // boton ENTRENAR FUERZA
-      markUiDirty();
-      lockTouchBrief();
-      startSack();
     }
     return;
   }
@@ -1487,6 +1514,10 @@ void onTap(int16_t x, int16_t y) {
   }
   if (battleOpen) {
     battleTap(x, y);
+    return;
+  }
+  if (battlePanelOpen) {
+    battlePanelTap(x, y);
     return;
   }
   if (petEventUntil && deadlineActive(millis(), petEventUntil) && inPetEventHit(x, y)) {
@@ -1515,6 +1546,11 @@ void onTap(int16_t x, int16_t y) {
   }
   if (inAdventureBadgeHit(x, y)) {
     openAdventure();
+    return;
+  }
+  if (inGamesTabHit(x, y)) {
+    sfxPlay(SFX_MENU);
+    openGamePicker();
     return;
   }
   if (choiceKind) {          // dialogo de decision o selector de objetivo evolutivo
@@ -1606,9 +1642,7 @@ void onTap(int16_t x, int16_t y) {
         }
       } else if (i == 1) {
         if (!pet.sleeping) {
-          gameMenuOpen = true;
-          if (gamePickPage >= GAME_COUNT) gamePickPage = 0;
-          gameMenuDirty = true;
+          battlePanelOpen = true;
           lockTouchBrief();
           sfxPlay(SFX_MENU);
         }
@@ -1656,8 +1690,11 @@ uint16_t inkColor() { return gNight ? UI_INK_NIGHT : UI_INK; }
 
 #define C565(r, g, b) ((uint16_t)((((r) >> 3) << 11) | (((g) >> 2) << 5) | ((b) >> 3)))
 #define HORIZON 232
-#define SKY_BODY_X 402  // sun and moon: right of the title, which can run to x=386
-#define SKY_BODY_Y 114  // linea donde el cielo se encuentra con el suelo
+// Sun and moon: the clear patch of sky right of the status line (ends x ~318), below the title (y 73),
+// above the EVOLVE button (y 112) and left of the Games tab (x 366).
+#define SKY_BODY_X 346
+#define SKY_BODY_Y 93
+#define SKY_BODY_R 16  // disc radius; halo and rays scale with it
 
 uint16_t lerp565(uint16_t a, uint16_t b, int i, int n) {
   if (n <= 0) return a;
@@ -1771,14 +1808,14 @@ void drawStars(uint32_t now) {
 // slowly turning rays and a breathing halo around the sun
 void drawSunRays(int cx, int cy, uint32_t now, uint16_t sky, uint16_t sun) {
   int pulse = sway(now, 3600, 3);
-  gfx->fillCircle(cx, cy, 38 + pulse, lerp565(sky, sun, 1, 4));
+  gfx->fillCircle(cx, cy, SKY_BODY_R + 8 + pulse, lerp565(sky, sun, 1, 4));
   float a0 = (float)(now % 24000) * (6.2831853f / 24000.0f);
   uint16_t rc = lerp565(sky, sun, 5, 8);
   for (int i = 0; i < 8; i++) {
     float a = a0 + i * 0.7854f, c = cosf(a), sn = sinf(a);
-    float tip = (float)(48 + pulse);
-    gfx->fillTriangle(cx + (int)(c * 30 - sn * 5), cy + (int)(sn * 30 + c * 5),
-                      cx + (int)(c * 30 + sn * 5), cy + (int)(sn * 30 - c * 5),
+    float tip = (float)(SKY_BODY_R + 14 + pulse);
+    gfx->fillTriangle(cx + (int)(c * (SKY_BODY_R + 4) - sn * 4), cy + (int)(sn * (SKY_BODY_R + 4) + c * 4),
+                      cx + (int)(c * (SKY_BODY_R + 4) + sn * 4), cy + (int)(sn * (SKY_BODY_R + 4) - c * 4),
                       cx + (int)(c * tip), cy + (int)(sn * tip), rc);
   }
 }
@@ -1936,18 +1973,18 @@ void drawScene(uint8_t biome, uint32_t now, bool night) {
   if (night) {
     drawStars(now);
     uint16_t halo = lerp565(lerp565(top, bot, SKY_BODY_Y, HORIZON), C565(0xe8, 0xee, 0xf5), 2 + sway(now, 5000, 1), 16);
-    gfx->fillCircle(SKY_BODY_X, SKY_BODY_Y, 34, halo);
-    gfx->fillCircle(SKY_BODY_X, SKY_BODY_Y, 24, C565(0xe8, 0xee, 0xf5));
-    gfx->fillCircle(SKY_BODY_X + 10, SKY_BODY_Y - 6, 22, halo);  // crescent cut-out
+    gfx->fillCircle(SKY_BODY_X, SKY_BODY_Y, SKY_BODY_R + 6, halo);
+    gfx->fillCircle(SKY_BODY_X, SKY_BODY_Y, SKY_BODY_R, C565(0xe8, 0xee, 0xf5));
+    gfx->fillCircle(SKY_BODY_X + 7, SKY_BODY_Y - 4, SKY_BODY_R - 2, halo);  // crescent cut-out
   } else if (h < 18 && biome == 6) {  // pale moon behind dim clouds instead of the sun
     uint16_t halo = lerp565(lerp565(top, bot, SKY_BODY_Y, HORIZON), C565(0xe8, 0xee, 0xf5), 3 + sway(now, 5000, 1), 16);
-    gfx->fillCircle(SKY_BODY_X, SKY_BODY_Y, 34, halo);
-    gfx->fillCircle(SKY_BODY_X, SKY_BODY_Y, 24, C565(0xd8, 0xdc, 0xea));
+    gfx->fillCircle(SKY_BODY_X, SKY_BODY_Y, SKY_BODY_R + 6, halo);
+    gfx->fillCircle(SKY_BODY_X, SKY_BODY_Y, SKY_BODY_R, C565(0xd8, 0xdc, 0xea));
     drawClouds(now, C565(0x74, 0x6e, 0x90));
   } else if (h < 18) {
     uint16_t sun = h < 8 ? C565(0xff, 0xd9, 0x8a) : C565(0xff, 0xe7, 0x9f);
     drawSunRays(SKY_BODY_X, SKY_BODY_Y, now, lerp565(top, bot, SKY_BODY_Y, HORIZON), sun);
-    gfx->fillCircle(SKY_BODY_X, SKY_BODY_Y, 26, sun);
+    gfx->fillCircle(SKY_BODY_X, SKY_BODY_Y, SKY_BODY_R, sun);
     drawClouds(now, C565(0xff, 0xff, 0xff));
   } else {
     int pulse = sway(now, 4200, 2);
@@ -2234,6 +2271,7 @@ void render() {
     drawHeader(name, gNight ? UI_INK_NIGHT : d.accent, statusMsg());
     drawStreakBadge();
     drawAdventureBadge();
+    drawGamesTab();
     drawPet();
     drawBath();
     drawPoops();
@@ -2316,6 +2354,7 @@ void render() {
     else drawChoiceDialog();
   }
 
+  if (battlePanelOpen) drawBattlePanel();
   bool modalOpen = mainModalOpen() || wildPromptUntil;
   drawSwipeHints(mainSwipeHints(pet.isEgg(), pet.ceremony != 0, modalOpen), gNight);
   flushStampedFrame();
@@ -3814,7 +3853,7 @@ void scheduleNextWild(uint32_t now) {
 bool mainScreenReadyForWild() {
   if (screenOff || pet.awaitingStarter() || pet.isEgg() || pet.sleeping || pet.ceremony) return false;
   if (battleOpen || gameOpen || gameMenuOpen || sackOpen || cardOpen || galleryOpen || kbOpen || clockOpen || helpOpen || adventureOpen) return false;
-  if (feedMenuUntil || confirmUntil || choiceKind || bathUntil || petEventUntil) return false;
+  if (feedMenuUntil || confirmUntil || choiceKind || battlePanelOpen || bathUntil || petEventUntil) return false;
   if (pet.evolving() || pet.wantEvolveButton() || pet.canRunawayNow() || pet.wantFarewellButton()) return false;
   return true;
 }
@@ -3854,7 +3893,7 @@ void scheduleNextPetEvent(uint32_t now) {
 bool mainScreenReadyForPetEvent() {
   if (screenOff || pet.awaitingStarter() || pet.isEgg() || pet.sleeping || pet.ceremony) return false;
   if (battleOpen || gameOpen || gameMenuOpen || sackOpen || cardOpen || galleryOpen || kbOpen || clockOpen || helpOpen || adventureOpen) return false;
-  if (feedMenuUntil || confirmUntil || choiceKind || bathUntil || wildPromptUntil) return false;
+  if (feedMenuUntil || confirmUntil || choiceKind || battlePanelOpen || bathUntil || wildPromptUntil) return false;
   if (pet.evolving() || pet.wantEvolveButton() || pet.canRunawayNow() || pet.wantFarewellButton()) return false;
   return true;
 }
@@ -3904,7 +3943,7 @@ void acceptPetEvent() {
 bool mainScreenReadyForShake() {
   if (screenOff || pet.awaitingStarter() || pet.isEgg() || pet.sleeping || pet.ceremony) return false;
   if (battleOpen || gameOpen || gameMenuOpen || sackOpen || galleryOpen || kbOpen || clockOpen || helpOpen || adventureOpen) return false;
-  if (feedMenuUntil || confirmUntil || choiceKind || bathUntil) return false;
+  if (feedMenuUntil || confirmUntil || choiceKind || battlePanelOpen || bathUntil) return false;
   if (pet.evolving()) return false;
   return true;
 }
@@ -3916,7 +3955,7 @@ void maybeOfferMorning(uint32_t now) {
   }
   if (screenOff || pet.awaitingStarter() || pet.ceremony) return;
   if (battleOpen || gameOpen || gameMenuOpen || sackOpen || cardOpen || galleryOpen || kbOpen || clockOpen || helpOpen || adventureOpen) return;
-  if (feedMenuUntil || confirmUntil || choiceKind || bathUntil || wildPromptUntil || petEventUntil) return;
+  if (feedMenuUntil || confirmUntil || choiceKind || battlePanelOpen || bathUntil || wildPromptUntil || petEventUntil) return;
   if (currentDayPhase() != 0) return;
   if (!pet.takeMorningGreeting()) return;
   morningUntil = now + 2500UL;
@@ -5572,17 +5611,17 @@ void renderCardBox() {
   gfx->print(pg);
 }
 
-// pagina 3: combate (4 barras + botones)
+// pagina 3: combate (4 barras y rachas; WILD BATTLE y TRAIN estan en el panel del boton bola)
 void renderCardStats() {
   gfx->setTextColor(UI_INK);
   gfx->setTextSize(3);
   gfx->setCursor(CX - strlen(T(S_BATTLE)) * 9, 48);
   gfx->print(T(S_BATTLE));
 
-  drawCardStat(112, T(S_STAT_ATK), pet.atkStat(), 260, UI_BAR_BAD);
-  drawCardStat(150, T(S_STAT_DEF), pet.defStat(), 260, 0x4C98);
-  drawCardStat(188, T(S_STAT_SPE), pet.speStat(), 260, UI_BAR_WARN);
-  drawCardStat(226, T(S_STAT_WGT), pet.weight, 100, 0xB3C8);
+  drawCardStat(134, T(S_STAT_ATK), pet.atkStat(), 260, UI_BAR_BAD);
+  drawCardStat(172, T(S_STAT_DEF), pet.defStat(), 260, 0x4C98);
+  drawCardStat(210, T(S_STAT_SPE), pet.speStat(), 260, UI_BAR_WARN);
+  drawCardStat(248, T(S_STAT_WGT), pet.weight, 100, 0xB3C8);
 
   char wl[20], bs[18], bb[16];
   snprintf(wl, sizeof(wl), T(S_WL_FMT), pet.battleWins, pet.battleLosses);
@@ -5590,25 +5629,12 @@ void renderCardStats() {
   snprintf(bb, sizeof(bb), T(S_BBEST_FMT), pet.bestBattleStreak);
   gfx->setTextColor(UI_INK);
   gfx->setTextSize(2);
-  gfx->setCursor(74, 266);
+  gfx->setCursor(74, 290);
   gfx->print(wl);
-  gfx->setCursor(210, 266);
+  gfx->setCursor(210, 290);
   gfx->print(bs);
-  gfx->setCursor(334, 266);
+  gfx->setCursor(334, 290);
   gfx->print(bb);
-
-  gfx->fillRoundRect(96, STATS_WILD_Y, 274, STATS_BTN_H, 11, 0x4C98);
-  gfx->setTextColor(UI_BG_DAY);
-  gfx->setTextSize(2);
-  gfx->setCursor(CX - strlen(T(S_WILD_BATTLE)) * 6, STATS_WILD_Y + 11);
-  gfx->print(T(S_WILD_BATTLE));
-
-  // boton: saco de entrenamiento de fuerza
-  gfx->fillRoundRect(96, STATS_TRAIN_Y, 274, STATS_BTN_H, 11, UI_BAR_BAD);
-  gfx->setTextColor(UI_BG_DAY);
-  gfx->setTextSize(2);
-  gfx->setCursor(CX - strlen(T(S_TRAIN_STR)) * 6, STATS_TRAIN_Y + 11);
-  gfx->print(T(S_TRAIN_STR));
 }
 
 // pagina 2: medallas con etiqueta descriptiva
@@ -5763,7 +5789,7 @@ uint8_t mainSceneBiome() {
 // Main-screen elements that own the touch or the top area hide the badge.
 static bool adventureOverlayUp() {
   return cardOpen || gameOpen || sackOpen || battleOpen || galleryOpen || kbOpen || clockOpen || helpOpen ||
-         adventureOpen || gameMenuOpen || feedMenuUntil || confirmUntil || choiceKind || bathUntil ||
+         adventureOpen || gameMenuOpen || battlePanelOpen || feedMenuUntil || confirmUntil || choiceKind || bathUntil ||
          petEventUntil || wildPromptUntil || pet.evolving();
 }
 
@@ -5774,6 +5800,11 @@ static uint8_t adventureBadgeNow() {
 bool inAdventureBadgeHit(int16_t x, int16_t y) {
   bool cta = pet.wantEvolveButton() || pet.canRunawayNow() || pet.wantFarewellButton();
   return adventureBadgeNow() != ADV_BADGE_HIDDEN && advBadgeHit(x, y, cta);
+}
+
+bool inGamesTabHit(int16_t x, int16_t y) {
+  bool cta = pet.wantEvolveButton() || pet.canRunawayNow() || pet.wantFarewellButton();
+  return gamesTabShown(adventureOverlayUp(), pet.isEgg(), pet.ceremony != CER_NONE, pet.sleeping) && gamesTabHit(x, y, cta);
 }
 
 // ---- Treasure chest ----
@@ -6010,21 +6041,27 @@ static int tabCornerInset(int dy, int h, int r) {
   return r - (int)(sqrtf((float)r * r - e * e) + 0.5f);
 }
 
-// A tab with a 2 px border whose outer side lies off screen, drawn row by row and clipped to the
-// round screen so nothing lands outside the circle.
-static void drawAdventureTab(const AdvRect &t, int r, uint16_t fill, uint16_t border) {
-  for (int y = t.y; y < t.y + t.h; y++) {
+// An opaque edge tab with a 2 px border whose outer side lies off screen, drawn row by row and clipped
+// to the round screen so nothing lands outside the circle. The left-edge tab (Adventure) is drawn
+// as is; the right-edge tab (Games) is the same shape mirrored.
+static void drawEdgeTab(const UiRect &tab, int r, uint16_t fill, uint16_t border, bool rightEdge) {
+  const int tx = rightEdge ? 466 - (tab.x + tab.w) : tab.x;  // left-edge coordinates from here on
+  auto span = [&](int y, int a, int b, uint16_t c) {
+    if (rightEdge) { int na = 465 - b; b = 465 - a; a = na; }
+    gfx->fillRect(a, y, b - a + 1, 1, c);
+  };
+  for (int y = tab.y; y < tab.y + tab.h; y++) {
     float dyc = y + 0.5f - 233.f;
     int xl = (int)ceilf(233.f - sqrtf(233.f * 233.f - dyc * dyc));
     if (xl < 0) xl = 0;
-    int dy = y - t.y, oxr = t.x + t.w - 1 - tabCornerInset(dy, t.h, r);
+    int dy = y - tab.y, oxr = tx + tab.w - 1 - tabCornerInset(dy, tab.h, r);
     int iy = dy - 2, ixr = -1;
-    if (iy >= 0 && iy < t.h - 4) ixr = t.x + t.w - 3 - tabCornerInset(iy, t.h - 4, r - 2);
+    if (iy >= 0 && iy < tab.h - 4) ixr = tx + tab.w - 3 - tabCornerInset(iy, tab.h - 4, r - 2);
     if (ixr < xl) {
-      gfx->fillRect(xl, y, oxr - xl + 1, 1, border);
+      span(y, xl, oxr, border);
     } else {
-      gfx->fillRect(xl, y, ixr - xl + 1, 1, fill);
-      gfx->fillRect(ixr + 1, y, oxr - ixr, 1, border);
+      span(y, xl, ixr, fill);
+      span(y, ixr + 1, oxr, border);
     }
   }
 }
@@ -6034,10 +6071,10 @@ void drawAdventureBadge() {
   uint8_t state = adventureBadgeState(pet, nowEpoch, adventureOverlayUp());
   if (state == ADV_BADGE_HIDDEN) return;
 
-  const AdvRect &t = ADV_BADGE_TAB;
+  const UiRect &t = ADV_BADGE_TAB;
   uint16_t ink = inkColor();
   uint16_t border = state == ADV_BADGE_READY ? UI_BAR_OK : state == ADV_BADGE_AWAY ? 0x4C98 : ink;
-  drawAdventureTab(t, ADV_BADGE_RADIUS, gNight ? C565(0x1c, 0x24, 0x3e) : UI_BG_DAY, border);
+  drawEdgeTab(t, ADV_BADGE_RADIUS, gNight ? C565(0x1c, 0x24, 0x3e) : UI_BG_DAY, border, false);
 
   const int cx = ADV_BADGE_CX, cy = ADV_BADGE_ICON_CY;
   char label[12];
@@ -6053,6 +6090,59 @@ void drawAdventureBadge() {
     snprintf(label, sizeof(label), "%s", T(S_ADV_BADGE));
   }
   printBadgeText(label, cx, ADV_BADGE_TEXT_TOP + (state == ADV_BADGE_AWAY ? 0 : 3), advBadgeTextSize((int)strlen(label)), ink);
+}
+
+// Pixel gamepad: a 44 x 22 body with two grips, a d-pad cut out in the tab colour and two buttons.
+static void drawGamepadIcon(int cx, int cy, uint16_t ink, uint16_t cutout) {
+  gfx->fillRoundRect(cx - 22, cy - 11, 44, 22, 10, ink);
+  gfx->fillRoundRect(cx - 22, cy + 1, 14, 13, 6, ink);
+  gfx->fillRoundRect(cx + 8, cy + 1, 14, 13, 6, ink);
+  gfx->fillRect(cx - 15, cy - 2, 11, 4, cutout);
+  gfx->fillRect(cx - 11, cy - 6, 4, 11, cutout);
+  gfx->fillRect(cx + 7, cy - 6, 5, 5, UI_BAR_BAD);
+  gfx->fillRect(cx + 13, cy - 1, 5, 5, 0x4C98);
+}
+
+void drawGamesTab() {
+  if (!gamesTabShown(adventureOverlayUp(), pet.isEgg(), pet.ceremony != CER_NONE, pet.sleeping)) return;
+  uint16_t ink = inkColor();
+  uint16_t fill = gNight ? C565(0x1c, 0x24, 0x3e) : UI_BG_DAY;
+  drawEdgeTab(GAMES_TAB, ADV_BADGE_RADIUS, fill, ink, true);
+  drawGamepadIcon(GAMES_TAB_CX, GAMES_ICON_CY, ink, fill);
+  printBadgeText(T(S_GAMES_TAB), GAMES_TAB_CX, ADV_BADGE_TEXT_TOP + 3, 1, ink);
+  if (pet.dailyGoalOpen(DAILY_GOAL_PLAY)) {
+    gfx->fillCircle(GAMES_DOT_X, GAMES_DOT_Y, GAMES_DOT_R + 2, fill);
+    gfx->fillCircle(GAMES_DOT_X, GAMES_DOT_Y, GAMES_DOT_R, UI_BAR_WARN);
+  }
+}
+
+// Halves the brightness of the whole frame (two RGB565 pixels per word).
+static void dimFramebuffer() {
+  uint32_t *p = (uint32_t *)gfx->getFramebuffer();
+  const size_t n = (size_t)LCD_WIDTH * LCD_HEIGHT / 2;
+  for (size_t i = 0; i < n; i++) p[i] = (p[i] >> 1) & 0x7BEF7BEFu;
+}
+
+static void drawPanelButton(int y, uint16_t fill, const char *label, bool off) {
+  gfx->fillRoundRect(BPANEL_BTN_X, y, BPANEL_BTN_W, BPANEL_BTN_H, 14, off ? UI_TRACK : fill);
+  gfx->drawRoundRect(BPANEL_BTN_X, y, BPANEL_BTN_W, BPANEL_BTN_H, 14, UI_INK);
+  drawSettingsLabel(BPANEL_BTN_X, y, BPANEL_BTN_W, BPANEL_BTN_H, label, 2, off ? UI_MUTED : UI_WHITE);
+}
+
+void drawBattlePanel() {
+  dimFramebuffer();
+  gfx->fillRoundRect(BPANEL_X, BPANEL_Y, BPANEL_W, BPANEL_H, 18, UI_BG_DAY);
+  gfx->drawRoundRect(BPANEL_X, BPANEL_Y, BPANEL_W, BPANEL_H, 18, UI_INK);
+  gfx->drawRoundRect(BPANEL_X + 1, BPANEL_Y + 1, BPANEL_W - 2, BPANEL_H - 2, 17, UI_INK);
+  drawSettingsLabel(BPANEL_X, BPANEL_Y + 14, BPANEL_W, 21, T(S_BATTLE), 3, UI_INK);
+  char st[40];
+  snprintf(st, sizeof(st), "%s %u  %s %u  %s %u", T(S_STAT_ATK), (unsigned)pet.atkStat(), T(S_STAT_DEF), (unsigned)pet.defStat(),
+           T(S_STAT_SPE), (unsigned)pet.speStat());
+  drawSettingsLabel(BPANEL_X, BPANEL_Y + 44, BPANEL_W, 14, st, 2, UI_MUTED);
+  drawPanelButton(BPANEL_WILD_Y, 0x4C98, T(S_WILD_BATTLE), pet.sleeping);
+  drawPanelButton(BPANEL_TRAIN_Y, UI_BAR_BAD, T(S_TRAIN_STR), pet.sleeping);
+  drawSettingsCell(BPANEL_CLOSE_X, BPANEL_CLOSE_Y, BPANEL_CLOSE_W, BPANEL_CLOSE_H, UI_WHITE);
+  drawSettingsLabel(BPANEL_CLOSE_X, BPANEL_CLOSE_Y, BPANEL_CLOSE_W, BPANEL_CLOSE_H, "X", 3, UI_INK);
 }
 
 // Icons of the guide's icon list pages, from the same helpers as the buttons, the BAG page and
@@ -6171,27 +6261,27 @@ static void drawAdventureMiniBall(int cx, int cy, int r) {
 }
 
 // White rounded plate with an ink border behind text over the scenery.
-static void drawAdventurePlate(const AdvRect &r, uint16_t border) {
+static void drawAdventurePlate(const UiRect &r, uint16_t border) {
   gfx->fillRoundRect(r.x, r.y, r.w, r.h, 10, UI_WHITE);
   gfx->drawRoundRect(r.x, r.y, r.w, r.h, 10, border);
 }
 
-static void drawAdventureRibbon(const AdvRect &r, uint8_t site) {
+static void drawAdventureRibbon(const UiRect &r, uint8_t site) {
   drawSettingsCell(r.x, r.y, r.w, r.h, expeditionSiteColor((ExpeditionSite)site));
   drawSettingsLabel(r.x, r.y, r.w, r.h, T(adventureDest(site).name), 3, UI_WHITE);
 }
 
 // Text centred in a plate, at the largest size that fits.
-static void drawAdventurePlateText(const AdvRect &r, const char *text, uint16_t color) {
+static void drawAdventurePlateText(const UiRect &r, const char *text, uint16_t color) {
   drawSettingsLabel(r.x, r.y, r.w, r.h, text, advFitSize((int)strlen(text), r.w - 12), color);
 }
 
 static void drawAdventureDestPage(const AdvDest &d, uint32_t epoch) {
-  const AdvRect *R = ADV_RECTS_DEST;
+  const UiRect *R = ADV_RECTS_DEST;
   drawScene(d.biome, millis(), gNight);
   drawAdventureRibbon(R[ADV_D_NAME], d.site);
 
-  const AdvRect &f = R[ADV_D_FINDS];
+  const UiRect &f = R[ADV_D_FINDS];
   drawAdventurePlate(f, UI_INK);
   int findsTs = (int)strlen(T(S_ADV_FINDS)) * 12 <= 110 ? 2 : 1;
   int findsW = (int)strlen(T(S_ADV_FINDS)) * 6 * findsTs;
@@ -6204,7 +6294,7 @@ static void drawAdventureDestPage(const AdvDest &d, uint32_t epoch) {
   uint8_t mask = adventureChipMask(pet, epoch);
   adventureChip = adventureChipPick(adventureChip, mask);
   for (uint8_t i = 0; i < ADV_CHIP_COUNT; i++) {
-    const AdvRect &c = R[ADV_D_CHIP0 + i];
+    const UiRect &c = R[ADV_D_CHIP0 + i];
     bool ok = mask & (1 << i);
     uint16_t col = i == 0 ? UI_BAR_OK : i == 1 ? 0x4C98 : UI_BAR_BAD;
     bool sel = ok && i == adventureChip;
@@ -6233,7 +6323,7 @@ static void drawAdventureDestPage(const AdvDest &d, uint32_t epoch) {
 
   uint8_t minutes = ADV_CHIP_MINUTES[adventureChip];
   uint8_t reason = adventureGoReason(pet, minutes, epoch);
-  const AdvRect &go = R[ADV_D_GO];
+  const UiRect &go = R[ADV_D_GO];
   drawSettingsCell(go.x, go.y, go.w, go.h, reason == ADV_GO_OK ? UI_BAR_OK : UI_TRACK);
   drawSettingsLabel(go.x, go.y, go.w, go.h, T(S_ADV_GO), 4, reason == ADV_GO_OK ? UI_BG_DAY : UI_WHITE);
 
@@ -6248,7 +6338,7 @@ static void drawAdventureDestPage(const AdvDest &d, uint32_t epoch) {
 }
 
 static void drawAdventureTripPage(uint32_t epoch) {
-  const AdvRect *R = ADV_RECTS_TRIP;
+  const UiRect *R = ADV_RECTS_TRIP;
   uint8_t site = pet.expeditionSite < EXPEDITION_SITE_COUNT ? pet.expeditionSite : EXP_SITE_COAST;
   drawScene(adventureDest(site).biome, millis(), gNight);
   drawAdventureRibbon(R[ADV_T_NAME], site);
@@ -6261,7 +6351,7 @@ static void drawAdventureTripPage(uint32_t epoch) {
   drawSettingsLabel(R[ADV_T_TIME].x, R[ADV_T_TIME].y, R[ADV_T_TIME].w, R[ADV_T_TIME].h, left, 4, ready ? UI_BAR_OK : 0x4C98);
 
   // path with the pet marker (a pokeball) at the trip progress
-  const AdvRect &pr = R[ADV_T_PATH];
+  const UiRect &pr = R[ADV_T_PATH];
   drawAdventurePlate(pr, UI_INK);
   static const int16_t PX[5] = { 94, 150, 214, 282, 340 }, PY[5] = { 184, 160, 186, 158, 182 };
   uint16_t prog = ready ? 1000 : adventureProgressPermille(pet, epoch);
@@ -6297,7 +6387,7 @@ static void drawAdventureTripPage(uint32_t epoch) {
 
   if (ready) {
     bool blocked = pet.expeditionClaimBlocked();  // the bag cannot take the find yet
-    const AdvRect &c = R[ADV_T_CLAIM];
+    const UiRect &c = R[ADV_T_CLAIM];
     drawSettingsCell(c.x, c.y, c.w, c.h, blocked ? UI_TRACK : UI_BAR_OK);
     drawSettingsLabel(c.x, c.y, c.w, c.h, T(S_EXP_CLAIM), 3, blocked ? UI_WHITE : UI_BG_DAY);
     drawAdventurePlate(R[ADV_T_NOTE], blocked ? UI_BAR_BAD : UI_INK);
@@ -6306,11 +6396,11 @@ static void drawAdventureTripPage(uint32_t epoch) {
 }
 
 static void drawAdventureBagPage() {
-  const AdvRect *R = ADV_RECTS_BAG;
+  const UiRect *R = ADV_RECTS_BAG;
   gfx->fillScreen(UI_BG_DAY);
   drawSettingsLabel(R[ADV_B_TITLE].x, R[ADV_B_TITLE].y, R[ADV_B_TITLE].w, R[ADV_B_TITLE].h, T(S_ADV_BAG), 3, UI_INK);
   for (uint8_t i = 0; i < EXP_ITEM_COUNT; i++) {
-    const AdvRect &t = R[ADV_B_TILE0 + i];
+    const UiRect &t = R[ADV_B_TILE0 + i];
     uint8_t count = pet.itemCounts[i];
     uint16_t col = expeditionItemColor((ExpeditionItem)i);
     gfx->fillRoundRect(t.x, t.y, t.w, t.h, 12, count ? UI_WHITE : C565(0xe4, 0xe8, 0xee));
@@ -6331,14 +6421,14 @@ static void drawAdventureBagPage() {
 }
 
 static void drawAdventureJournalPage() {
-  const AdvRect *R = ADV_RECTS_JOURNAL;
+  const UiRect *R = ADV_RECTS_JOURNAL;
   gfx->fillScreen(UI_BG_DAY);
   drawSettingsLabel(R[ADV_J_TITLE].x, R[ADV_J_TITLE].y, R[ADV_J_TITLE].w, R[ADV_J_TITLE].h, T(S_ADV_JOURNAL), 3, UI_INK);
 
   char today[28], total[28];
   snprintf(today, sizeof(today), T(S_STEPS_TODAY_FMT), (unsigned long)pet.stepsToday);
   snprintf(total, sizeof(total), T(S_STEPS_TOTAL_FMT), (unsigned long)pet.stepsTotal);
-  const AdvRect &a = R[ADV_J_TODAY], &b = R[ADV_J_TOTAL];
+  const UiRect &a = R[ADV_J_TODAY], &b = R[ADV_J_TOTAL];
   gfx->fillRoundRect(a.x, a.y, a.w, a.h, 12, UI_WHITE);
   gfx->drawRoundRect(a.x, a.y, a.w, a.h, 12, UI_BAR_OK);
   gfx->fillRoundRect(b.x, b.y, b.w, b.h, 12, UI_WHITE);
@@ -6357,7 +6447,7 @@ static void drawAdventureJournalPage() {
   drawSettingsLabel(R[ADV_J_BONUS].x, R[ADV_J_BONUS].y, R[ADV_J_BONUS].w, R[ADV_J_BONUS].h, extra, 1, UI_MUTED);
 
   for (uint8_t i = 0; i < STEP_DAILY_GOAL_COUNT; i++) {
-    const AdvRect &g = R[ADV_J_GOAL0 + i];
+    const UiRect &g = R[ADV_J_GOAL0 + i];
     uint32_t goal = pet.stepGoal(i);
     uint32_t progress = pet.stepsToday < goal ? pet.stepsToday : goal;
     bool done = pet.stepGoalComplete(i);
@@ -6384,7 +6474,7 @@ static void drawAdventureJournalPage() {
   drawSettingsLabel(R[ADV_J_SEALS].x, R[ADV_J_SEALS].y, R[ADV_J_SEALS].w, R[ADV_J_SEALS].h, seals, 1,
                     sealCount == EXPEDITION_SITE_COUNT ? UI_BAR_WARN : UI_TRACK);
   for (uint8_t i = 0; i < EXPEDITION_SITE_COUNT; i++) {
-    const AdvRect &s = R[ADV_J_SEAL0 + i];
+    const UiRect &s = R[ADV_J_SEAL0 + i];
     bool owned = pet.hasHoennSeal((ExpeditionSite)ADV_DEST[i].site);
     uint16_t col = expeditionSiteColor((ExpeditionSite)ADV_DEST[i].site);
     gfx->fillRoundRect(s.x, s.y, s.w, s.h, 10, owned ? col : UI_WHITE);
@@ -6408,7 +6498,7 @@ static void adventureRevealPopSound() {
 
 // One frame of the chest reveal: the closed chest, the lid opening, the item popping up.
 static void drawAdventureReveal(uint32_t now, uint32_t el) {
-  const AdvRect *R = ADV_RECTS_REVEAL;
+  const UiRect *R = ADV_RECTS_REVEAL;
   const AdvRevealEntry &e = adventureRevealEntry[adventureRevealIdx];
   gNight = isVisualNight(sceneHour(), pet.sleeping);
   drawScene(adventureRevealBiome, now, gNight);
@@ -6420,7 +6510,7 @@ static void drawAdventureReveal(uint32_t now, uint32_t el) {
     drawSettingsLabel(R[ADV_R_TITLE].x, R[ADV_R_TITLE].y, R[ADV_R_TITLE].w, R[ADV_R_TITLE].h, T(S_EXP_WALK_EARNED), 2, UI_INK);
   }
 
-  const AdvRect &C = R[ADV_R_CHEST];
+  const UiRect &C = R[ADV_R_CHEST];
   const int S = ADV_REVEAL_CHEST_SCALE, cx = C.x + C.w / 2, mouthY = C.y + S * 5 / 2;
   const int shake = el < ADV_REVEAL_CLOSED_MS ? (((el / 45) % 2) ? 2 : -2) : 0;  // the closed chest rattles
   const int bx = C.x + shake, lid = adventureRevealLid(el);
@@ -6572,10 +6662,10 @@ void adventureTap(int16_t x, int16_t y) {
   uint32_t epoch = expeditionNowEpoch();
   AdvPage pg = adventurePageAt(adventureTripWas, adventurePage);
   if (pg.kind == ADV_PAGE_DEST) {
-    const AdvRect *R = ADV_RECTS_DEST;
+    const UiRect *R = ADV_RECTS_DEST;
     uint8_t mask = adventureChipMask(pet, epoch);
     for (uint8_t i = 0; i < ADV_CHIP_COUNT; i++) {
-      if (!advRectHit(R[ADV_D_CHIP0 + i], x, y)) continue;
+      if (!uiRectHit(R[ADV_D_CHIP0 + i], x, y)) continue;
       if (mask & (1 << i)) {
         adventureChip = i;
         adventureDirty = true;
@@ -6585,7 +6675,7 @@ void adventureTap(int16_t x, int16_t y) {
       }
       return;
     }
-    if (advRectHit(R[ADV_D_GO], x, y)) {
+    if (uiRectHit(R[ADV_D_GO], x, y)) {
       uint8_t minutes = ADV_CHIP_MINUTES[adventureChip];
       if (adventureGoReason(pet, minutes, epoch) == ADV_GO_OK &&
           pet.startExpedition(minutes, epoch, (uint8_t)random(100), (uint8_t)random(4), (ExpeditionSite)pg.site, (uint8_t)random(100))) {
@@ -6600,7 +6690,7 @@ void adventureTap(int16_t x, int16_t y) {
       adventureDirty = true;
     }
   } else if (pg.kind == ADV_PAGE_TRIP) {
-    if (pet.expeditionReady(epoch) && advRectHit(ADV_RECTS_TRIP[ADV_T_CLAIM], x, y)) {
+    if (pet.expeditionReady(epoch) && uiRectHit(ADV_RECTS_TRIP[ADV_T_CLAIM], x, y)) {
       if (pet.expeditionClaimBlocked()) {  // the page shows why (bag full); nothing changes
         sfxPlay(SFX_DENY);
         return;
@@ -6629,7 +6719,7 @@ void adventureTap(int16_t x, int16_t y) {
     }
   } else if (pg.kind == ADV_PAGE_BAG) {
     for (uint8_t i = 0; i < EXP_ITEM_COUNT; i++) {
-      if (!advRectHit(ADV_RECTS_BAG[ADV_B_TILE0 + i], x, y)) continue;
+      if (!uiRectHit(ADV_RECTS_BAG[ADV_B_TILE0 + i], x, y)) continue;
       if (pet.itemCounts[i] == 0) {
         sfxPlay(SFX_DENY);
       } else if (i == EXP_ITEM_TRAIN) {
@@ -7449,7 +7539,7 @@ void behNext() {
 // does not collide with the heart or the expedition HUD (right side)
 void drawEmote(uint32_t now, int cx) {
   bool blocked = pet.sleeping || pet.showHeart() || pet.wantEvolveButton() || bathUntil || feedMenuUntil || confirmUntil ||
-                 choiceKind || petEventUntil || wildPromptUntil || gameMenuOpen || morningUntil;
+                 choiceKind || petEventUntil || wildPromptUntil || gameMenuOpen || battlePanelOpen || morningUntil;
   if (emoteKind && deadlineReached(now, emoteUntil)) emoteKind = VOICE_NONE;
   if (blocked) return;
   bool away = adventureAway(pet, expeditionNowEpoch());

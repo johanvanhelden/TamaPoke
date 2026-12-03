@@ -181,16 +181,16 @@ static void testBounceStaysSmall() {
   EXPECT_EQ(adventureBounce(1000), 0);  // at rest between hops
 }
 
-static bool rectInside(const AdvRect &r, int radius) {
+static bool rectInside(const UiRect &r, int radius) {
   return advInsideCircle(r.x, r.y, radius) && advInsideCircle(r.x + r.w, r.y, radius) &&
          advInsideCircle(r.x, r.y + r.h, radius) && advInsideCircle(r.x + r.w, r.y + r.h, radius);
 }
 
-static bool overlap(const AdvRect &a, const AdvRect &b) {
+static bool overlap(const UiRect &a, const UiRect &b) {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 }
 
-static bool pageRowsValid(const AdvRect *rows, int n) {
+static bool pageRowsValid(const UiRect *rows, int n) {
   for (int i = 0; i < n; i++) {
     if (!rectInside(rows[i], 228)) return false;
     if (rows[i].y + rows[i].h > ADV_DOTS_Y - 6) return false;  // clear of the pager dots
@@ -222,7 +222,7 @@ static void testTouchTargetsAreLargeEnough() {
 }
 
 static void testBadgeSitsClearOfTheOtherMainScreenElements() {
-  const AdvRect &t = ADV_BADGE_TAB;
+  const UiRect &t = ADV_BADGE_TAB;
   // untilted tab: the outer side is off screen (the bezel hides it), the inner side is on screen
   EXPECT_TRUE(t.x < 0 && t.x + t.w > 60 && t.x + t.w <= 110);
   EXPECT_TRUE(advInsideCircle(t.x + t.w, t.y, 232) && advInsideCircle(t.x + t.w, t.y + t.h, 232));
@@ -239,11 +239,11 @@ static void testBadgeSitsClearOfTheOtherMainScreenElements() {
   EXPECT_EQ(advBadgeTextSize(9), 1);   // ADVENTURE
   EXPECT_EQ(advBadgeTextSize(6), 1);   // READY!
   // clearances
-  const AdvRect battery = { 219, 12, 30, 12 };
-  const AdvRect nameRow = { 0, 52, 466, 21 };  // drawHeader name (text size 3)
+  const UiRect battery = { 219, 12, 30, 12 };
+  const UiRect nameRow = { 0, 52, 466, 21 };  // drawHeader name (text size 3)
   EXPECT_TRUE(t.y > nameRow.y + nameRow.h);
   EXPECT_TRUE(t.y > battery.y + battery.h);
-  const AdvRect leftChevron = { 6, 190, 12, 20 };  // Pokedex hint at the left edge
+  const UiRect leftChevron = { 6, 190, 12, 20 };  // Pokedex hint at the left edge
   EXPECT_TRUE(t.y + t.h < leftChevron.y);
   EXPECT_TRUE(t.y + t.h < 240);  // poop row starts at y 244
   // touch target: large, on the screen, clear of the pet zone (x > 110) and of the CTA buttons
@@ -393,7 +393,7 @@ static void testRevealTimeline() {
 }
 
 static void testRevealLayoutFitsTheRoundPanel() {
-  const AdvRect *R = ADV_RECTS_REVEAL;
+  const UiRect *R = ADV_RECTS_REVEAL;
   for (int i = 0; i < ADV_R_COUNT; i++) {
     EXPECT_TRUE(rectInside(R[i], 228));
     for (int j = i + 1; j < ADV_R_COUNT; j++) EXPECT_TRUE(!overlap(R[i], R[j]));
