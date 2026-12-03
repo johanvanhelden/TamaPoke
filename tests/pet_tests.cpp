@@ -938,25 +938,12 @@ static void testExpeditionItemsCapAndConsumeSafely() {
   EXPECT_EQ(pet.itemCounts[EXP_ITEM_TRAIN], 1);
 }
 
-static void testExpeditionHudStates() {
-  Pet egg;
-  EXPECT_EQ(egg.expeditionHudState(1000), EXP_HUD_HIDDEN);
-
+static void testExpeditionItemCount() {
   Pet pet = hatchedPet(4);
-  EXPECT_EQ(pet.expeditionHudState(1000), EXP_HUD_HIDDEN);
-
+  EXPECT_EQ(pet.expeditionItemCount(), 0);
   pet.itemCounts[EXP_ITEM_SNACK] = 2;
   pet.itemCounts[EXP_ITEM_TRAIN] = 1;
   EXPECT_EQ(pet.expeditionItemCount(), 3);
-  EXPECT_EQ(pet.expeditionHudState(1000), EXP_HUD_BAG);
-
-  pet.expeditionEndEpoch = 1100;
-  pet.expeditionRewardItem = EXP_ITEM_CARE;
-  EXPECT_EQ(pet.expeditionHudState(1099), EXP_HUD_ACTIVE);
-  EXPECT_EQ(pet.expeditionHudState(1100), EXP_HUD_READY);
-
-  pet.ceremony = CER_FAREWELL;
-  EXPECT_EQ(pet.expeditionHudState(1100), EXP_HUD_HIDDEN);
 }
 
 static const uint32_t kNoonEpoch = 1767276000UL;   // 2026-01-01 14:00 UTC
@@ -1466,7 +1453,7 @@ int main() {
   testHoennExpeditionSitesSealsAndMedal();
   testExpeditionRequirementsAndTrainingChances();
   testExpeditionItemsCapAndConsumeSafely();
-  testExpeditionHudStates();
+  testExpeditionItemCount();
   testDayphaseHelpers();
   testNightHungerDropsSlowerWhenAwake();
   testOfflineNightHungerUsesHourOfEachMinute();

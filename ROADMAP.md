@@ -16,17 +16,17 @@ explicit licence check; ideas are re-implemented.
 - **Synthetic audio only.** No recorded, ROM-derived or game audio (see `AGENTS.md`).
 - **Saves stay compatible within a major version.** Fork 1.0.0 was the one deliberate break (saves were free to be redesigned then); from here on persistence is additive (new NVS keys with safe defaults) and a break needs a MAJOR bump, `SAVE_FORMAT` and a changelog note.
 
-## Where we stand (2026-12-02) and how to continue
+## Where we stand (2026-12-03) and how to continue
 
 Use this section to pick the work up in a fresh session. The plans and reasoning are below; the rules are
 in `AGENTS.md`; `AI_HANDOFF.md` is German history and stays as it is.
 
 **State of the code.**
-- Fork version `1.1.0` (`FW_VERSION` in `TamaPoke.ino`) is prepared on
-  `feature/claude-code-and-review-fixes`: Claude Code tooling, audible short sounds and softer default
-  volume, the redesigned Adventure badge and hinged chest, and a screen-by-screen UI polish. Check
-  `git log johan..HEAD` for the state. Pushing, merging into `johan` (CI then deploys Pages), and the GitHub
-  release (tag `1.1.0`) are the owner's job.
+- Fork version `1.1.0` (`FW_VERSION` in `TamaPoke.ino`) is released (GitHub release, tag `1.1.0`).
+- Unreleased on `johan` (listed under Unreleased in `CHANGELOG.md`, no version bump yet): the GAMES tab
+  on the right edge, the Pokeball button opening a Battle panel, the bottom row in day order (food,
+  Pokeball, bath, sleep), and the Adventure loose-end cleanup. Tested on the board by the owner, but not
+  release-worthy on its own yet. Pushing and the GitHub release are the owner's job.
 - Saves stay compatible within 1.x; Erase device stays off (the `savever` gate clears pre-1.0 saves by
   itself).
 - Everyday loop: `make test`, `make build && make server` (the same page as GitHub Pages, flash with
@@ -47,19 +47,12 @@ keyboard cancel, graveyard and wild residents on real hardware, heap and PSRAM o
 (`HEALTH`), SD read time on a biome change.
 
 **Known loose ends.**
-- Dead code left after Adventure phase 1: strings `S_EXPEDITION`, `S_EXP_HUD_*`, `S_INVENTORY`,
-  `S_EXP_IN_FMT`, `S_STEPS`, and `Pet::expeditionHudState` with its tests.
-- The find icons on the destination pages omit training tokens for coast and forest, although a token can
-  roll anywhere (training-chance roll) and the walk bonus can be a token.
 - Non-English languages are best effort and have not been layout-reviewed (policy in `AGENTS.md`).
 - Open UI items are listed under "Navigation and UX sweep".
 
-**Suggested order.** (1) Address the two Adventure loose ends above. (1b) Rework the main-screen entry
-points: wild battle and training are buried on the fifth swipe-up card. Plan (owner, 2026-12-02): the
-minigames get their own tab on the right edge, mirroring the Adventure badge, and the bottom action
-row's Pokeball button opens Battle (WILD BATTLE and TRAIN) instead of the minigames, so the row holds
-the things you do with the pet. The sun and moon move out of the tab's place. Sketch first, then build.
-(2) Adventure phase 2: the story while away,
+**Suggested order.** The Adventure loose ends and the main-screen entry points (GAMES tab, Battle
+panel) are done. Hardware check still open for them: the frame rate while the Battle panel dims the
+screen. (2) Adventure phase 2: the story while away,
 type fit and provisions. (3) Phase 3: treasures, the 24 gym badges (generator script and attribution
 first) and new destinations. (4) The jukebox with the briefs and unlocks below, then music in Rhythm
 tap. (5) The garden. (6) Phase 4 and pruning the older minigames. Other hardware checks remain open

@@ -78,11 +78,12 @@ struct AdvDest {
   uint8_t findCount;
 };
 
-// The kinds mirror the reward tables of Pet::expeditionRewardFor.
+// The kinds mirror Pet::expeditionRewardFor: each site's table plus the training token, which the
+// training-luck roll can give anywhere.
 static const AdvDest ADV_DEST[ADV_DEST_COUNT] = {
-  { EXP_SITE_COAST, ADV_BIOME_COAST, S_EXP_COAST, { EXP_ITEM_ENERGY, EXP_ITEM_CARE, EXP_ITEM_SNACK, 0 }, 3 },
+  { EXP_SITE_COAST, ADV_BIOME_COAST, S_EXP_COAST, { EXP_ITEM_ENERGY, EXP_ITEM_CARE, EXP_ITEM_SNACK, EXP_ITEM_TRAIN }, 4 },
   { EXP_SITE_VOLCANO, ADV_BIOME_VOLCANO, S_EXP_VOLCANO, { EXP_ITEM_TRAIN, EXP_ITEM_CARE, EXP_ITEM_SNACK, EXP_ITEM_ENERGY }, 4 },
-  { EXP_SITE_FOREST, ADV_BIOME_FOREST, S_EXP_FOREST, { EXP_ITEM_CARE, EXP_ITEM_SNACK, EXP_ITEM_ENERGY, 0 }, 3 },
+  { EXP_SITE_FOREST, ADV_BIOME_FOREST, S_EXP_FOREST, { EXP_ITEM_CARE, EXP_ITEM_SNACK, EXP_ITEM_ENERGY, EXP_ITEM_TRAIN }, 4 },
 };
 
 // Destination of a site id (the first one for an unknown id).

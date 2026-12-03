@@ -1427,13 +1427,6 @@ uint8_t Pet::expeditionItemCount() const {
   return total;
 }
 
-ExpeditionHudState Pet::expeditionHudState(uint32_t nowEpoch) const {
-  if (isEgg() || ceremony != CER_NONE) return EXP_HUD_HIDDEN;
-  if (expeditionReady(nowEpoch)) return EXP_HUD_READY;
-  if (expeditionActive(nowEpoch)) return EXP_HUD_ACTIVE;
-  return expeditionItemCount() ? EXP_HUD_BAG : EXP_HUD_HIDDEN;
-}
-
 bool Pet::canReceiveExpeditionItem(ExpeditionItem item) const {
   if (item >= EXP_ITEM_COUNT || itemCounts[item] >= EXP_ITEM_MAX) return false;
   return item != EXP_ITEM_TRAIN || trAtk < 100 || trDef < 100 || trSpe < 100;

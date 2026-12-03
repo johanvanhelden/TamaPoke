@@ -31,6 +31,7 @@ plain version.
 ### Changed
 
 - Minigames and battles are easier to reach from the main screen. A GAMES tab on the right edge (mirroring the Adventure tab, with an orange dot while today's play-a-game goal is open) opens the minigame picker, and the Pokeball button now opens a Battle panel with WILD BATTLE and TRAIN STRENGTH instead of the minigames. The bottom row follows the day: food, Pokeball, bath, sleep (bath and sleep swapped places). The Battle card keeps the stats and streaks but no longer holds the two buttons. The sun and moon moved (and shrank a little) to the clear sky between the title and the new tab. The in-game guide and README describe the new way in. Saves are unchanged.
+- The Adventure pages of the coast and forest now also list the training token under MAY FIND, since a token can turn up on any trip. Unused strings and code from the old expedition card are removed. Saves are unchanged.
 
 ## [1.1.0] - 2026-12-02
 

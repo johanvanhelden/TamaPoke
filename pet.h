@@ -77,14 +77,6 @@ enum StepRewardEvent : uint8_t {
 };
 #define STEP_DAILY_GOAL_COUNT 3
 
-// Zustand fuer den kleinen Expeditions-Hinweis auf dem Hauptscreen.
-enum ExpeditionHudState : uint8_t {
-  EXP_HUD_HIDDEN = 0,
-  EXP_HUD_ACTIVE,
-  EXP_HUD_READY,
-  EXP_HUD_BAG,
-};
-
 enum TrainingStat : int8_t {
   TRAIN_STAT_ATK = 0,
   TRAIN_STAT_DEF,
@@ -233,7 +225,6 @@ public:
   bool expeditionActive(uint32_t nowEpoch) const;
   bool expeditionReady(uint32_t nowEpoch) const;
   uint8_t expeditionItemCount() const;
-  ExpeditionHudState expeditionHudState(uint32_t nowEpoch) const;
   bool expeditionInventoryFull() const;
   bool canStartExpedition(uint8_t minutes, uint32_t nowEpoch) const;
   uint8_t expeditionTrainingChance(uint8_t minutes) const;
