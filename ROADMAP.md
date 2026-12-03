@@ -53,7 +53,7 @@ keyboard cancel, graveyard and wild residents on real hardware, heap and PSRAM o
 **Suggested order.** The Adventure loose ends and the main-screen entry points (GAMES tab, Battle
 panel) are done. Hardware check still open for them: the frame rate while the Battle panel dims the
 screen. (2) Adventure phase 2: the story while away,
-type fit and provisions. (3) Phase 3: treasures, the 24 gym badges (generator script and attribution
+type fit and time of day (in progress). (3) Phase 3 (2.0.0): treasures, provisions, the 24 gym badges (generator script and attribution
 first) and new destinations. (4) The jukebox with the briefs and unlocks below, then music in Rhythm
 tap. (5) The garden. (6) Phase 4 and pruning the older minigames. Other hardware checks remain open
 independently.
@@ -318,9 +318,35 @@ field) suits the night; start it before bed and open the chest in the morning.
    matching background resident, an explore mood with `?`, `!` and sparkle emotes and a floating
    pick-up icon, and the chest reveal (the walk bonus is a second opening, a full bag shows a message).
    The old expedition and steps cards are gone. Pure logic and layout rows: `adventure_ui.h`.
-2. **A story while away.** Seeded events and postcard log, type fit, day and night spots, provisions.
-3. **Treasures and new places.** Hauls of 1 to 3, the treasure shelf and sets, three or four new
-   destinations with seal unlocks, medals and tune unlocks.
+2. **A story while away (in progress, 1.2.0, saves stay compatible).** Plan agreed with the owner on
+   2026-12-03:
+   - **Procedural story.** One 32-bit seed per trip (rolled at GO, saved); everything else is derived
+     by pure functions in `adventure.h`, so a restart shows the same story and haul. 2 to 5 events by
+     trip length at seeded moments. Lines are full sentences per language with only noun slots (a spot
+     of the site, a thing, a wild Pokemon from the `RES_DAY`/`RES_NIGHT` resident lists), pools per
+     site and time of day, personality lines, seeded weather that only shows in the text, and a few
+     two-step arcs (setup, payoff) on trips of 30 minutes or more. The route on the TRIP page gets
+     seeded waypoints with a mark per event.
+   - **TRIP page:** a postcard plate with the last 3 lines while away. When ready it shows CLAIM as
+     today; the whole story is the first screen of the claim reveal ("Postcard from ...").
+   - **Main screen moments:** a normal line makes the pet react with an emote that fits the event and
+     the badge pulse once; a sighting makes the background resident react; the lucky find floats its
+     icon up with a sparkle burst and the existing found sound. A rare moment (about 1 trip in 15: a
+     legendary glimpse or a shiny sighting, no reward) adds a short glow and that species' synthetic
+     chirp, only while the screen is on and sound is enabled.
+   - **Lucky find:** one extra supply rolled at GO. Chance in percentage points: base 6 / 10 / 14 (15 /
+     30 / 60 min), good fit +10, favoured time of day at the start +5, mood +3 / +6 (the tiers of
+     `expeditionTrainingChance`), cap 35 (about +17 % supplies on average). The item comes from the
+     site's table under the existing rules; if the bag cannot take it, +10 energy. Good fit: coast
+     Water and Flying, volcano Fire and Dragon, forest Grass and Bug (Rock/Ground, Ice, Ghost/Dark stay
+     for the phase 3 places). Favoured time: coast 06-18, volcano 18-22, forest 22-06. The destination
+     page shows a luck row of 0 to 3 stars with the reason.
+   - **Provisions moved to phase 3:** in phase 2 they would cost more items than they bring; they
+     arrive with treasures, whose odds they raise.
+3. **Treasures and new places (planned as 2.0.0).** Hauls of 1 to 3, the treasure shelf and sets, three
+   or four new destinations with seal unlocks, medals and tune unlocks, provisions. The owner accepts a
+   save-incompatible 2.0.0 here, so the `expedition*` fields, the seal mask and the treasure masks can be
+   regrouped without migration (`SAVE_FORMAT` and `BACKUP_VERSION` bump, "Compatibility" note).
 4. **Encounters and the long trek.** Wild encounter at the end through the catch flow, the 4 h trek.
 
 #### Decisions
