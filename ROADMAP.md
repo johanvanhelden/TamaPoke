@@ -24,9 +24,13 @@ in `AGENTS.md`; `AI_HANDOFF.md` is German history and stays as it is.
 **State of the code.**
 - Fork version `1.2.0` (`FW_VERSION` in `TamaPoke.ino`) on `feature/adventure-phase2`: Adventure phase 2
   (story while away, lucky find, luck row) plus the GAMES tab, Battle panel, bottom row in day order and
-  the Adventure loose-end cleanup. `1.1.0` is the last GitHub release. Phase 2 awaits the owner's board
-  test (fps, postcard readability, chirp volume, the main-screen moments). Pushing and the GitHub release
-  are the owner's job.
+  the Adventure loose-end cleanup. `1.1.0` is the last GitHub release. Phase 2 is code-complete and
+  awaits the owner's board test of the composed story lines (also fps, postcard readability on a 60 min
+  trip, chirp volume, the main-screen moments).
+- **Next session: release `1.2.0`.** Planned for 2026-12-04 once the board test passes. Steps: fix what
+  the test turned up (stays `1.2.0`, it is unreleased); run the `ux-reviewer` navigation audit over the
+  whole app (see `CLAUDE.md`); merge `feature/adventure-phase2` into `johan`; mark phase 2 as shipped
+  here. The owner pushes `johan` and creates the GitHub Release with tag `1.2.0`.
 - Saves stay compatible within 1.x; Erase device stays off (the `savever` gate clears pre-1.0 saves by
   itself).
 - Everyday loop: `make test`, `make build && make server` (the same page as GitHub Pages, flash with
@@ -55,7 +59,7 @@ keyboard cancel, graveyard and wild residents on real hardware, heap and PSRAM o
 **Suggested order.** The Adventure loose ends and the main-screen entry points (GAMES tab, Battle
 panel) are done. Hardware check still open for them: the frame rate while the Battle panel dims the
 screen. (2) Adventure phase 2: the story while away,
-type fit and time of day (in progress). (3) Phase 3 (2.0.0): treasures, provisions, the 24 gym badges (generator script and attribution
+type fit and time of day (code-complete, board test and `1.2.0` release pending). (3) Phase 3 (2.0.0): treasures, provisions, the 24 gym badges (generator script and attribution
 first) and new destinations. (4) The jukebox with the briefs and unlocks below, then music in Rhythm
 tap. (5) The garden. (6) Phase 4 and pruning the older minigames. Other hardware checks remain open
 independently.
