@@ -22,11 +22,11 @@ Use this section to pick the work up in a fresh session. The plans and reasoning
 in `AGENTS.md`; `AI_HANDOFF.md` is German history and stays as it is.
 
 **State of the code.**
-- Fork version `1.1.0` (`FW_VERSION` in `TamaPoke.ino`) is released (GitHub release, tag `1.1.0`).
-- Unreleased on `johan` (listed under Unreleased in `CHANGELOG.md`, no version bump yet): the GAMES tab
-  on the right edge, the Pokeball button opening a Battle panel, the bottom row in day order (food,
-  Pokeball, bath, sleep), and the Adventure loose-end cleanup. Tested on the board by the owner, but not
-  release-worthy on its own yet. Pushing and the GitHub release are the owner's job.
+- Fork version `1.2.0` (`FW_VERSION` in `TamaPoke.ino`) on `feature/adventure-phase2`: Adventure phase 2
+  (story while away, lucky find, luck row) plus the GAMES tab, Battle panel, bottom row in day order and
+  the Adventure loose-end cleanup. `1.1.0` is the last GitHub release. Phase 2 awaits the owner's board
+  test (fps, postcard readability, chirp volume, the main-screen moments). Pushing and the GitHub release
+  are the owner's job.
 - Saves stay compatible within 1.x; Erase device stays off (the `savever` gate clears pre-1.0 saves by
   itself).
 - Everyday loop: `make test`, `make build && make server` (the same page as GitHub Pages, flash with

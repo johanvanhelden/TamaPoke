@@ -309,59 +309,55 @@ static void testPickupFloatsOnceNearTheEnd() {
   EXPECT_TRUE(adventurePickupRise(600) <= adventurePickupRise(1200));
 }
 
-static void testBonusOutcomeMatchesTheRealClaim() {
+static void testClaimRecordsWhatTheExtrasBecame() {
   // walk bonus earned and room in the bag: one more item of the bonus kind
   Pet pet = hatchedPet(4);
   EXPECT_TRUE(pet.startExpedition(15, 1000, 99, 2, EXP_SITE_COAST));  // reward: care kit, bonus kind: tonic
   pet.expeditionSteps = Pet::expeditionStepGoal(15);
-  uint8_t before[EXP_ITEM_COUNT], after[EXP_ITEM_COUNT];
-  uint8_t bonusItem = pet.expeditionBonusItem;
-  bool earned = pet.expeditionWalkBonusEarned();
-  EXPECT_TRUE(earned);
-  for (uint8_t i = 0; i < EXP_ITEM_COUNT; i++) before[i] = pet.itemCounts[i];
-  ExpeditionItem reward = pet.claimExpedition(1900);
-  for (uint8_t i = 0; i < EXP_ITEM_COUNT; i++) after[i] = pet.itemCounts[i];
-  EXPECT_EQ(adventureBonusOutcome(earned, bonusItem, reward, before, after), ADV_BONUS_ITEM);
+  EXPECT_TRUE(pet.claimExpedition(1900) == EXP_ITEM_CARE);
+  EXPECT_EQ(pet.lastClaimBonus, EXP_GAIN_ITEM);
+  EXPECT_EQ(pet.lastClaimLucky, EXP_GAIN_NONE);
+  EXPECT_EQ(pet.itemCounts[EXP_ITEM_ENERGY], 1);
 
-  // the bonus kind is already at the cap: it turns into energy, as claimExpedition does
+  // the bonus kind is already at the cap: it turns into energy
   Pet full = hatchedPet(4);
   EXPECT_TRUE(full.startExpedition(15, 1000, 99, 2, EXP_SITE_COAST));
   full.expeditionSteps = Pet::expeditionStepGoal(15);
   full.itemCounts[EXP_ITEM_ENERGY] = EXP_ITEM_MAX;
   full.energy = 50;
-  bonusItem = full.expeditionBonusItem;
-  earned = full.expeditionWalkBonusEarned();
-  for (uint8_t i = 0; i < EXP_ITEM_COUNT; i++) before[i] = full.itemCounts[i];
-  reward = full.claimExpedition(1900);
-  for (uint8_t i = 0; i < EXP_ITEM_COUNT; i++) after[i] = full.itemCounts[i];
-  EXPECT_EQ(adventureBonusOutcome(earned, bonusItem, reward, before, after), ADV_BONUS_ENERGY);
+  EXPECT_TRUE(full.claimExpedition(1900) != EXP_ITEM_NONE);
+  EXPECT_EQ(full.lastClaimBonus, EXP_GAIN_ENERGY);
   EXPECT_EQ(full.energy, 50 + ADV_BONUS_ENERGY_GAIN);
 
   // the reward and the bonus are the same kind: the extra one is still counted
   Pet same = hatchedPet(4);
   EXPECT_TRUE(same.startExpedition(15, 1000, 99, 0, EXP_SITE_COAST));  // reward: tonic, bonus kind: tonic
   same.expeditionSteps = Pet::expeditionStepGoal(15);
-  bonusItem = same.expeditionBonusItem;
-  earned = same.expeditionWalkBonusEarned();
-  for (uint8_t i = 0; i < EXP_ITEM_COUNT; i++) before[i] = same.itemCounts[i];
-  reward = same.claimExpedition(1900);
-  for (uint8_t i = 0; i < EXP_ITEM_COUNT; i++) after[i] = same.itemCounts[i];
-  EXPECT_EQ(reward, EXP_ITEM_ENERGY);
+  EXPECT_TRUE(same.claimExpedition(1900) == EXP_ITEM_ENERGY);
   EXPECT_EQ(same.itemCounts[EXP_ITEM_ENERGY], 2);
-  EXPECT_EQ(adventureBonusOutcome(earned, bonusItem, reward, before, after), ADV_BONUS_ITEM);
+  EXPECT_EQ(same.lastClaimBonus, EXP_GAIN_ITEM);
 
-  EXPECT_EQ(adventureBonusOutcome(false, EXP_ITEM_ENERGY, EXP_ITEM_CARE, before, after), ADV_BONUS_NONE);
+  Pet none = hatchedPet(4);
+  EXPECT_TRUE(none.startExpedition(15, 1000, 99, 2, EXP_SITE_COAST));
+  EXPECT_TRUE(none.claimExpedition(1900) != EXP_ITEM_NONE);
+  EXPECT_EQ(none.lastClaimBonus, EXP_GAIN_NONE);
 }
 
 static void testRevealEntries() {
-  AdvRevealEntry e[2];
-  EXPECT_EQ(adventureRevealEntries(EXP_ITEM_CARE, ADV_BONUS_NONE, EXP_ITEM_NONE, e), 1);
+  AdvRevealEntry e[ADV_REVEAL_MAX];
+  EXPECT_EQ(adventureRevealEntries(EXP_ITEM_CARE, EXP_GAIN_NONE, EXP_ITEM_NONE, EXP_GAIN_NONE, EXP_ITEM_NONE, e), 1);
   EXPECT_EQ(e[0].item, EXP_ITEM_CARE);
-  EXPECT_TRUE(!e[0].bonus);
-  EXPECT_EQ(adventureRevealEntries(EXP_ITEM_CARE, ADV_BONUS_ITEM, EXP_ITEM_TRAIN, e), 2);
-  EXPECT_TRUE(e[1].bonus && e[1].kind == ADV_BONUS_ITEM && e[1].item == EXP_ITEM_TRAIN);
-  EXPECT_EQ(adventureRevealEntries(EXP_ITEM_CARE, ADV_BONUS_ENERGY, EXP_ITEM_TRAIN, e), 2);
-  EXPECT_TRUE(e[1].bonus && e[1].kind == ADV_BONUS_ENERGY && e[1].item == EXP_ITEM_ENERGY);
+  EXPECT_EQ(e[0].source, ADV_SRC_MAIN);
+  EXPECT_EQ(adventureRevealEntries(EXP_ITEM_CARE, EXP_GAIN_NONE, EXP_ITEM_NONE, EXP_GAIN_ITEM, EXP_ITEM_TRAIN, e), 2);
+  EXPECT_TRUE(e[1].source == ADV_SRC_WALK && e[1].kind == EXP_GAIN_ITEM && e[1].item == EXP_ITEM_TRAIN);
+  EXPECT_EQ(adventureRevealEntries(EXP_ITEM_CARE, EXP_GAIN_NONE, EXP_ITEM_NONE, EXP_GAIN_ENERGY, EXP_ITEM_TRAIN, e), 2);
+  EXPECT_TRUE(e[1].source == ADV_SRC_WALK && e[1].kind == EXP_GAIN_ENERGY && e[1].item == EXP_ITEM_ENERGY);
+  // all three openings: main, lucky, walk bonus, in that order
+  EXPECT_EQ(adventureRevealEntries(EXP_ITEM_CARE, EXP_GAIN_ITEM, EXP_ITEM_SNACK, EXP_GAIN_ENERGY, EXP_ITEM_TRAIN, e), 3);
+  EXPECT_TRUE(e[1].source == ADV_SRC_LUCKY && e[1].item == EXP_ITEM_SNACK);
+  EXPECT_TRUE(e[2].source == ADV_SRC_WALK && e[2].kind == EXP_GAIN_ENERGY);
+  EXPECT_EQ(adventureRevealEntries(EXP_ITEM_CARE, EXP_GAIN_ENERGY, EXP_ITEM_SNACK, EXP_GAIN_NONE, EXP_ITEM_NONE, e), 2);
+  EXPECT_TRUE(e[1].source == ADV_SRC_LUCKY && e[1].kind == EXP_GAIN_ENERGY);
 }
 
 static void testRevealTimeline() {
@@ -411,6 +407,521 @@ static void testFitSize() {
   EXPECT_EQ(advFitSize(13, 148), 1);
 }
 
+// ---- Adventure story, luck and saves (adventure.h) ----
+
+static AdvContext storyContext(uint8_t site, uint8_t minutes, uint8_t lucky = EXP_ITEM_NONE, uint16_t petDex = 4,
+                               uint8_t startHour = 10, uint8_t pers = PERS_BALANCED) {
+  AdvContext c = { site, minutes, startHour, pers, false, lucky, petDex };
+  return c;
+}
+
+static uint8_t storyKindCount(const AdvStory &st, uint8_t kind) {
+  uint8_t n = 0;
+  for (uint8_t i = 0; i < st.count; i++)
+    if (st.ev[i].kind == kind) n++;
+  return n;
+}
+
+// Invariants of one generated story; true when all hold.
+static bool storyIsSound(const AdvStory &st, const AdvContext &c, uint32_t seed) {
+  uint8_t mins = c.minutes;
+  uint8_t expectMin = mins == 15 ? 2 : mins == 30 ? 3 : 4, expectMax = mins == 15 ? 2 : mins == 30 ? 3 : 5;
+  if (st.count < expectMin || st.count > expectMax) return false;
+  if (st.ev[0].kind != ADV_EV_START) return false;
+  for (uint8_t i = 0; i < st.count; i++) {
+    if (i && st.ev[i].sec <= st.ev[i - 1].sec) return false;           // strictly increasing
+    if (st.ev[i].sec >= mins * 60 - 59) return false;                    // the last one is a minute before the end
+    for (uint8_t j = 0; j < i; j++)
+      if (st.ev[i].text == st.ev[j].text && st.ev[i].slot == st.ev[j].slot) return false;  // no repeated line
+    if (st.ev[i].text >= STR_COUNT) return false;
+  }
+  if ((storyKindCount(st, ADV_EV_LUCKY) == 1) != (c.luckyItem < EXP_ITEM_COUNT)) return false;
+  uint8_t setups = storyKindCount(st, ADV_EV_ARC_SETUP), payoffs = storyKindCount(st, ADV_EV_ARC_PAYOFF);
+  if (setups != payoffs || setups > 1 || (mins == 15 && setups)) return false;
+  if (setups) {
+    uint8_t a = 0, b = 0;
+    for (uint8_t i = 0; i < st.count; i++) {
+      if (st.ev[i].kind == ADV_EV_ARC_SETUP) a = i;
+      if (st.ev[i].kind == ADV_EV_ARC_PAYOFF) b = i;
+    }
+    if (b <= a || st.ev[b].text != st.ev[a].text + 1) return false;      // the payoff follows its own setup
+  }
+  for (uint8_t i = 0; i < ADV_ROUTE_POINTS; i++)
+    if (st.wayY[i] > ADV_ROUTE_SPAN) return false;
+  for (uint8_t i = 0; i < st.count; i++) {
+    const AdvEvent &e = st.ev[i];
+    if (e.kind == ADV_EV_SIGHT && (e.slot == c.petDex || adventureEventEmote(e.kind) != EMOTE_EXCLAIM)) return false;
+    if (e.kind == ADV_EV_RARE && e.slot == c.petDex) return false;
+  }
+  (void)seed;
+  return true;
+}
+
+static bool allStoriesAreSound(uint8_t site, uint8_t minutes, uint8_t lucky, uint16_t petDex, uint32_t seeds) {
+  AdvContext c = storyContext(site, minutes, lucky, petDex);
+  for (uint32_t seed = 1; seed <= seeds; seed++) {
+    AdvStory st;
+    adventureStory(seed * 2654435761UL, c, &st);
+    if (!storyIsSound(st, c, seed)) return false;
+  }
+  return true;
+}
+
+static void testStoriesAreSoundForEverySiteAndLength() {
+  for (uint8_t site = 0; site < EXPEDITION_SITE_COUNT; site++)
+    for (uint8_t mi = 0; mi < 3; mi++)
+      for (uint8_t lucky : { (uint8_t)EXP_ITEM_NONE, (uint8_t)EXP_ITEM_CARE }) {
+        EXPECT_TRUE(allStoriesAreSound(site, ADV_CHIP_MINUTES[mi], lucky, 278, 1500));
+      }
+}
+
+static void testSameSeedTellsTheSameStory() {
+  AdvContext c = storyContext(EXP_SITE_FOREST, 60, EXP_ITEM_SNACK);
+  AdvStory a, b, other;
+  adventureStory(424242, c, &a);
+  adventureStory(424242, c, &b);
+  adventureStory(424243, c, &other);
+  EXPECT_TRUE(memcmp(&a, &b, sizeof(a)) == 0);
+  EXPECT_TRUE(memcmp(&a, &other, sizeof(a)) != 0);
+  char t1[96], t2[96];
+  adventureEventText(a.ev[1], t1, sizeof(t1));
+  adventureEventText(b.ev[1], t2, sizeof(t2));
+  EXPECT_TRUE(strcmp(t1, t2) == 0 && t1[0] != 0);
+}
+
+// Trips with the same inputs bring home the same haul.
+static void testSameInputsGiveTheSameHaul() {
+  Pet one = hatchedPet(7), two = hatchedPet(7);
+  EXPECT_TRUE(one.startExpedition(30, 3600 * 12, 40, 1, EXP_SITE_COAST, 99, 777, 0, 1));
+  EXPECT_TRUE(two.startExpedition(30, 3600 * 12, 40, 1, EXP_SITE_COAST, 99, 777, 0, 1));
+  EXPECT_EQ(one.expeditionRewardItem, two.expeditionRewardItem);
+  EXPECT_EQ(one.expeditionLuckyItem, two.expeditionLuckyItem);
+  EXPECT_TRUE(one.expeditionLuckyItem < EXP_ITEM_COUNT);
+  EXPECT_TRUE(one.expeditionFit == two.expeditionFit && one.expeditionSeed == 777);
+}
+
+static void testRareMomentIsAboutOneTripInFifteen() {
+  uint32_t rare = 0, trips = 6000;
+  AdvContext c = storyContext(EXP_SITE_VOLCANO, 30);
+  for (uint32_t seed = 1; seed <= trips; seed++) {
+    AdvStory st;
+    adventureStory(seed * 2654435761UL, c, &st);
+    rare += storyKindCount(st, ADV_EV_RARE);
+  }
+  EXPECT_TRUE(rare > trips / 25 && rare < trips / 10);
+}
+
+// A rare moment is a legend or a resident of the site and never gives a reward kind of event.
+static bool rareMomentsAreFlavour() {
+  for (uint8_t site = 0; site < EXPEDITION_SITE_COUNT; site++) {
+    AdvContext c = storyContext(site, 60);
+    for (uint32_t seed = 1; seed <= 3000; seed++) {
+      AdvStory st;
+      adventureStory(seed * 2246822519UL, c, &st);
+      for (uint8_t i = 0; i < st.count; i++) {
+        if (st.ev[i].kind != ADV_EV_RARE) continue;
+        bool legend = DEX_TBL[st.ev[i].slot].rarity == R_LEGENDARIO;
+        bool shiny = st.ev[i].text == S_ADV_RARE_SHINY;
+        if (st.ev[i].slotKind != ADV_SLOT_MON || (!legend && !shiny) || (legend && st.ev[i].text != S_ADV_RARE_LEG)) return false;
+      }
+    }
+  }
+  return true;
+}
+
+static void testRareMomentsAreFlavour() { EXPECT_TRUE(rareMomentsAreFlavour()); }
+
+// All three arcs of every site turn up, and every site has all four kinds of lines it should.
+static void testEveryArcAndSightingAppears() {
+  for (uint8_t site = 0; site < EXPEDITION_SITE_COUNT; site++) {
+    bool arc[ADV_ARCS_PER_SITE] = { false, false, false };
+    uint8_t residents = 0;
+    AdvContext c = storyContext(site, 60);
+    for (uint32_t seed = 1; seed <= 600; seed++) {
+      AdvStory st;
+      adventureStory(seed * 2654435761UL, c, &st);
+      for (uint8_t i = 0; i < st.count; i++) {
+        if (st.ev[i].kind == ADV_EV_ARC_SETUP) arc[(st.ev[i].text - S_ADV_ARC0) / 2 % ADV_ARCS_PER_SITE] = true;
+        if (st.ev[i].kind == ADV_EV_SIGHT) residents |= 1;
+      }
+    }
+    EXPECT_TRUE(arc[0] && arc[1] && arc[2]);
+    EXPECT_TRUE(residents == 1);
+  }
+}
+
+// The first sighting names the resident that the main screen draws (the same seed and pick).
+static void testFirstSightingIsTheDrawnResident() {
+  uint32_t seed = 0;
+  AdvStory st;
+  AdvContext c = storyContext(EXP_SITE_COAST, 60, EXP_ITEM_NONE, 4, 10);
+  for (seed = 1; seed < 200; seed++) {
+    adventureStory(seed, c, &st);
+    if (storyKindCount(st, ADV_EV_SIGHT)) break;
+  }
+  uint8_t i = 0;
+  while (st.ev[i].kind != ADV_EV_SIGHT) i++;
+  int hour = c.startHour + st.ev[i].sec / 3600;
+  EXPECT_EQ(st.ev[i].slot, residentPick(ADV_BIOME_COAST, isVisualNight(hour, false), adventureResidentSeed(seed), 4, nullptr, nullptr));
+}
+
+static void testEventsDueFollowTheClock() {
+  AdvContext c = storyContext(EXP_SITE_COAST, 30);
+  AdvStory st;
+  adventureStory(99, c, &st);
+  EXPECT_EQ(st.ev[0].sec, 0);
+  EXPECT_EQ(adventureStoryDue(st, 0), 1);  // the start line is there from the first second
+  EXPECT_EQ(adventureStoryDue(st, st.ev[0].sec), 1);
+  EXPECT_EQ(adventureStoryDue(st, st.ev[1].sec - 1), 1);
+  EXPECT_EQ(adventureStoryDue(st, 1800), st.count);
+  EXPECT_TRUE(adventureMarkPermille(st.ev[0], 30) < adventureMarkPermille(st.ev[2], 30));
+  EXPECT_TRUE(adventureMarkPermille(st.ev[2], 30) <= 1000);
+  // seconds since the start follow the saved end time
+  Pet pet = hatchedPet(4);
+  EXPECT_TRUE(pet.startExpedition(30, 5000, 99, 0, EXP_SITE_COAST, 99, 1234));
+  EXPECT_EQ(adventureElapsedSec(pet, 5000), 0u);
+  EXPECT_EQ(adventureElapsedSec(pet, 5100), 100u);
+  EXPECT_EQ(adventureElapsedSec(pet, 99999), 1800u);
+}
+
+static bool templateHasSlots(StrId id, int slots) {
+  int n = 0;
+  for (const char *p = T(id); *p; p++)
+    if (*p == '%') { if (p[1] != 's') return false; n++; }
+  return n == slots;
+}
+
+// Every sentence with its longest noun fits the TRIP postcard plate in two lines: at size 2 in English, at size 1
+// (the fallback of the drawing code) in the other languages.
+static uint8_t gFitSize = 2;
+static bool sentenceFits(StrId tmpl, const char *slot) {
+  char sentence[160], lines[4][ADV_LINE_MAX];
+  snprintf(sentence, sizeof(sentence), T(tmpl), slot);
+  return adventureWrap(sentence, advPostcardCols(ADV_POSTCARD_TRIP_TEXT_W, gFitSize), 4, lines) <= ADV_POSTCARD_LINES;
+}
+
+static bool allSentencesFit(Lang lang) {
+  gLang = lang;
+  gFitSize = lang == LANG_EN ? 2 : 1;
+  bool ok = true;
+  // slotless: start, weather, time of day, scenery, mishaps, personality, arcs
+  const StrId slotless[][2] = { { S_ADV_START0, (StrId)(S_ADV_START0 + 3) }, { S_ADV_WEATHER0, (StrId)(S_ADV_WEATHER0 + 4) },
+    { S_ADV_PHASE0, (StrId)(S_ADV_PHASE0 + 4) }, { S_ADV_SCENE0, (StrId)(S_ADV_SCENE0 + 6) }, { S_ADV_MISH0, (StrId)(S_ADV_MISH0 + 3) },
+    { S_ADV_PERS0, (StrId)(S_ADV_PERS0 + 10) }, { S_ADV_ARC0, (StrId)(S_ADV_ARC0 + 18) } };
+  for (const auto &r : slotless)
+    for (int id = r[0]; id < r[1]; id++) ok = ok && templateHasSlots((StrId)id, 0) && sentenceFits((StrId)id, "");
+  for (int id = S_ADV_AT0; id < S_ADV_AT0 + 3; id++)
+    for (int spot = S_ADV_SPOT0; spot < S_ADV_SPOT0 + 9; spot++)
+      ok = ok && templateHasSlots((StrId)id, 1) && sentenceFits((StrId)id, T((StrId)spot));
+  for (int id = S_ADV_FIND0; id < S_ADV_FIND0 + 2; id++)
+    for (int thing = S_ADV_THING0; thing < S_ADV_THING0 + 9; thing++)
+      ok = ok && templateHasSlots((StrId)id, 1) && sentenceFits((StrId)id, T((StrId)thing));
+  const StrId monTemplates[] = { S_ADV_SEE0, (StrId)(S_ADV_SEE0 + 1), S_ADV_RARE_LEG, S_ADV_RARE_SHINY };
+  for (StrId id : monTemplates)
+    for (int16_t dex = 1; dex <= DEX_COUNT; dex++) ok = ok && templateHasSlots(id, 1) && sentenceFits(id, dexName(dex));
+  for (int item = 0; item < EXP_ITEM_COUNT; item++)
+    ok = ok && templateHasSlots(S_ADV_LUCKY_FMT, 1) && sentenceFits(S_ADV_LUCKY_FMT, T((StrId)(S_ITEM_SNACK + item)));
+  return ok;
+}
+
+static bool allStoryStringsAreAscii() {
+  for (int l = 0; l < LANG_COUNT; l++) {
+    gLang = (Lang)l;
+    for (int id = S_ADV_POSTCARD; id <= S_ADV_LUCK_FITSHORT; id++) {
+      const char *t = T((StrId)id);
+      if (!t[0]) return false;
+      for (; *t; t++)
+        if ((unsigned char)*t < 32 || (unsigned char)*t > 126) return false;
+    }
+  }
+  gLang = LANG_EN;
+  return true;
+}
+
+static void testStoryTextFitsThePlateInEveryLanguage() {
+  for (int l = 0; l < LANG_COUNT; l++) EXPECT_TRUE(allSentencesFit((Lang)l));
+  gLang = LANG_EN;
+  EXPECT_TRUE(allStoryStringsAreAscii());
+  EXPECT_EQ(STR_COUNT, S_ADV_LUCK_FITSHORT + 1);  // the story strings are the last ones
+}
+
+static void testWrapBreaksAtWordsAndCutsLongWords() {
+  char lines[3][ADV_LINE_MAX];
+  EXPECT_EQ(adventureWrap("one two three", 7, 3, lines), 2);
+  EXPECT_TRUE(strcmp(lines[0], "one two") == 0 && strcmp(lines[1], "three") == 0);
+  EXPECT_EQ(adventureWrap("abcdefghij", 4, 3, lines), 3);
+  EXPECT_TRUE(strcmp(lines[0], "abcd") == 0 && strcmp(lines[2], "ij") == 0);
+  EXPECT_EQ(adventureWrap("a b c d e f g h", 3, 2, lines), 4);  // more than maxLines: reports it does not fit
+}
+
+static void testLuckOddsRaiseWithFitTimeAndMood() {
+  // coast, 30 minutes, noon: base 10
+  EXPECT_EQ(adventureLuck(EXP_SITE_COAST, 30, TYPE_NORMAL, TYPE_NONE, 20, 0).percent, 10);
+  EXPECT_EQ(adventureLuck(EXP_SITE_COAST, 15, TYPE_NORMAL, TYPE_NONE, 12, 0).percent, 6 + 5);   // day favours the coast
+  EXPECT_EQ(adventureLuck(EXP_SITE_COAST, 15, TYPE_NORMAL, TYPE_NONE, 20, 0).percent, 6);
+  EXPECT_EQ(adventureLuck(EXP_SITE_COAST, 60, TYPE_NORMAL, TYPE_NONE, 20, 0).percent, 14);
+  EXPECT_EQ(adventureLuck(EXP_SITE_COAST, 30, TYPE_WATER, TYPE_NONE, 20, 0).percent, 10 + 10);
+  EXPECT_EQ(adventureLuck(EXP_SITE_COAST, 30, TYPE_NORMAL, TYPE_FLYING, 20, 0).percent, 10 + 10);  // the second type counts
+  EXPECT_EQ(adventureLuck(EXP_SITE_COAST, 30, TYPE_NORMAL, TYPE_NONE, 20, 1).percent, 10 + 3);
+  EXPECT_EQ(adventureLuck(EXP_SITE_COAST, 30, TYPE_NORMAL, TYPE_NONE, 20, 2).percent, 10 + 6);
+  EXPECT_EQ(adventureLuck(EXP_SITE_VOLCANO, 30, TYPE_DRAGON, TYPE_NONE, 19, 0).percent, 10 + 10 + 5);
+  EXPECT_EQ(adventureLuck(EXP_SITE_VOLCANO, 30, TYPE_FIRE, TYPE_NONE, 12, 0).percent, 10 + 10);
+  EXPECT_EQ(adventureLuck(EXP_SITE_FOREST, 30, TYPE_BUG, TYPE_NONE, 23, 0).percent, 10 + 10 + 5);
+  EXPECT_EQ(adventureLuck(EXP_SITE_FOREST, 30, TYPE_GRASS, TYPE_NONE, 3, 0).percent, 10 + 10 + 5);  // after midnight
+  EXPECT_EQ(adventureLuck(EXP_SITE_FOREST, 30, TYPE_GRASS, TYPE_NONE, 12, 0).percent, 10 + 10);
+  EXPECT_EQ(adventureLuck(EXP_SITE_FOREST, 30, TYPE_FIRE, TYPE_NONE, 22, 0).percent, 10 + 5);
+  EXPECT_EQ(adventureLuck(EXP_SITE_FOREST, 30, TYPE_FIRE, TYPE_NONE, 21, 0).percent, 10);
+  EXPECT_EQ(adventureLuck(EXP_SITE_COAST, 45, TYPE_WATER, TYPE_NONE, 12, 2).percent, 0);  // not a trip length
+}
+
+static bool luckNeverPassesTheCap() {
+  for (uint8_t site = 0; site < EXPEDITION_SITE_COUNT; site++)
+    for (uint8_t mi = 0; mi < 3; mi++)
+      for (int hour = 0; hour < 24; hour++)
+        for (uint8_t mood = 0; mood < 3; mood++)
+          for (uint8_t type : { (uint8_t)TYPE_NORMAL, (uint8_t)ADV_FIT_TYPES[site][0] }) {
+            AdvLuck l = adventureLuck(site, ADV_CHIP_MINUTES[mi], type, TYPE_NONE, hour, mood);
+            if (l.percent > ADV_LUCK_CAP || l.stars > 3 || l.stars != adventureLuckStars(l.percent)) return false;
+          }
+  return true;
+}
+
+static void testLuckStaysUnderTheCapAndStarsFollow() {
+  EXPECT_TRUE(luckNeverPassesTheCap());
+  EXPECT_EQ(adventureLuck(EXP_SITE_COAST, 60, TYPE_WATER, TYPE_NONE, 12, 2).percent, ADV_LUCK_CAP);  // everything at once
+  EXPECT_EQ(adventureLuckStars(0), 0);
+  EXPECT_EQ(adventureLuckStars(ADV_STAR_MIN[0]), 1);
+  EXPECT_EQ(adventureLuckStars(ADV_STAR_MIN[2]), 3);
+  EXPECT_EQ(adventureLuckStars(ADV_LUCK_CAP), 3);
+}
+
+static bool luckReasonsFit() {
+  for (int l = 0; l < LANG_COUNT; l++) {
+    gLang = (Lang)l;
+    for (uint8_t site = 0; site < EXPEDITION_SITE_COUNT; site++) {
+      char buf[40];
+      for (int mask = 0; mask < 4; mask++) {
+        AdvLuck lk = { 0, 0, (mask & 1) != 0, (mask & 2) != 0 };
+        adventureLuckReason(buf, sizeof(buf), site, lk);
+        if (strlen(buf) > 30) return false;  // the luck row has room for 30 size-1 characters in any language
+        if (l == LANG_EN && strlen(buf) * 12 > ADV_LUCK_WHY_W) return false;  // English always fits size 2
+      }
+    }
+  }
+  gLang = LANG_EN;
+  char buf[40];
+  AdvLuck both = { 20, 2, true, true };
+  adventureLuckReason(buf, sizeof(buf), EXP_SITE_FOREST, both);
+  return strcmp(buf, "FIT + NIGHT") == 0;
+}
+
+static void testLuckRowTextFits() { EXPECT_TRUE(luckReasonsFit()); }
+
+// Trips of a pet with a stored fit keep it, whatever the pet becomes later.
+static void testTripKeepsWhatItNeedsFromTheStart() {
+  Pet p = hatchedPet(7);  // Squirtle, water: a good fit on the coast
+  p.fullness = p.joy = p.hygiene = p.energy = 100;
+  p.bond = 60;
+  EXPECT_TRUE(p.startExpedition(60, 3600 * 12, 99, 0, EXP_SITE_COAST, 99, 5, 99));
+  EXPECT_EQ(adventureFitStars(p.expeditionFit), 3);
+  EXPECT_TRUE(adventureFitGood(p.expeditionFit) && adventureFitTime(p.expeditionFit));
+  EXPECT_EQ(p.expeditionMon, 7);
+  p.speciesId = 4;  // evolves into something else mid-trip
+  AdvContext c = adventureContext(p);
+  EXPECT_TRUE(c.fit);
+  EXPECT_EQ(c.petDex, 7);
+  EXPECT_EQ(c.startHour, 12);
+  EXPECT_EQ(c.site, EXP_SITE_COAST);
+}
+
+// Extra supplies per trip, measured over many trips: between 10 and 25 percent of one item.
+static uint32_t luckyTripsOverTheGrid(uint32_t *trips) {
+  const int16_t dexes[4] = { 4, 7, 1, 19 };  // fire, water, grass and a type that fits nowhere
+  uint32_t lucky = 0, count = 0;
+  for (uint8_t site = 0; site < EXPEDITION_SITE_COUNT; site++)
+    for (uint8_t mi = 0; mi < 3; mi++)
+      for (int hour = 0; hour < 24; hour++)
+        for (uint8_t tier = 0; tier < 3; tier++)
+          for (int16_t dex : dexes)
+            for (uint8_t roll = 0; roll < 100; roll += 3) {
+              Pet p = hatchedPet(dex);
+              p.fullness = p.joy = p.hygiene = p.energy = tier == 0 ? 40 : tier == 1 ? 70 : 100;
+              p.bond = tier == 0 ? 0 : tier == 1 ? 30 : 60;
+              if (!p.startExpedition(ADV_CHIP_MINUTES[mi], 100000UL * 86400UL / 100000UL + hour * 3600UL, 99, roll % 4,
+                                     (ExpeditionSite)site, 99, 1000 + roll, roll, (uint8_t)(roll / 3))) continue;
+              count++;
+              if (p.expeditionLuckyItem < EXP_ITEM_COUNT) lucky++;
+            }
+  *trips = count;
+  return lucky;
+}
+
+static void testLuckyFindAddsAboutAFifthOfAnItemPerTrip() {
+  uint32_t trips = 0, lucky = luckyTripsOverTheGrid(&trips);
+  EXPECT_TRUE(trips > 1000);
+  EXPECT_TRUE(lucky * 100 >= trips * 10 && lucky * 100 <= trips * 25);
+}
+
+static void testLuckyItemObeysCapAndTokenRules() {
+  // coast table: tonic, care kit, snack. Everything at the cap but the snack, which is the main find: none left.
+  Pet p = hatchedPet(7);
+  p.itemCounts[EXP_ITEM_ENERGY] = p.itemCounts[EXP_ITEM_CARE] = EXP_ITEM_MAX;
+  p.itemCounts[EXP_ITEM_SNACK] = EXP_ITEM_MAX - 1;
+  EXPECT_TRUE(p.expeditionLuckyFor(EXP_SITE_COAST, EXP_ITEM_SNACK, 0) == EXP_ITEM_NONE);
+  p.itemCounts[EXP_ITEM_SNACK] = 0;
+  EXPECT_TRUE(p.expeditionLuckyFor(EXP_SITE_COAST, EXP_ITEM_SNACK, 0) == EXP_ITEM_SNACK);  // only the snack has room
+  // a maxed training stat set never gives a token
+  Pet v = hatchedPet(4);
+  v.trAtk = v.trDef = v.trSpe = 100;
+  v.itemCounts[EXP_ITEM_CARE] = v.itemCounts[EXP_ITEM_SNACK] = v.itemCounts[EXP_ITEM_ENERGY] = EXP_ITEM_MAX;
+  EXPECT_TRUE(v.expeditionLuckyFor(EXP_SITE_VOLCANO, EXP_ITEM_CARE, 0) == EXP_ITEM_NONE);
+  Pet w = hatchedPet(4);
+  EXPECT_TRUE(w.expeditionLuckyFor(EXP_SITE_VOLCANO, EXP_ITEM_CARE, 0) == EXP_ITEM_TRAIN);
+  // the main find is a different kind when the table allows
+  EXPECT_TRUE(w.expeditionLuckyFor(EXP_SITE_VOLCANO, EXP_ITEM_TRAIN, 0) == EXP_ITEM_CARE);
+  // the lucky roll must be under the luck percent: 99 never rolls it, 0 always does
+  Pet n = hatchedPet(7);
+  EXPECT_TRUE(n.startExpedition(15, 3600 * 12, 99, 0, EXP_SITE_COAST, 99, 9, 35));
+  EXPECT_EQ(n.expeditionLuckyItem, EXP_ITEM_NONE);
+  Pet y = hatchedPet(7);
+  EXPECT_TRUE(y.startExpedition(15, 3600 * 12, 99, 0, EXP_SITE_COAST, 99, 9, 0));
+  EXPECT_TRUE(y.expeditionLuckyItem < EXP_ITEM_COUNT);
+}
+
+static void testLuckyFindIsClaimedOrBecomesEnergy() {
+  Pet p = hatchedPet(7);
+  EXPECT_TRUE(p.startExpedition(15, 3600 * 12, 99, 0, EXP_SITE_COAST, 99, 9, 0, 0));
+  uint8_t lucky = p.expeditionLuckyItem;
+  uint8_t main = p.expeditionRewardItem;
+  EXPECT_TRUE(lucky < EXP_ITEM_COUNT);
+  uint32_t end = p.expeditionEndEpoch;
+  EXPECT_TRUE(p.claimExpedition(end) == (ExpeditionItem)main);
+  EXPECT_EQ(p.lastClaimLucky, EXP_GAIN_ITEM);
+  EXPECT_EQ(p.itemCounts[lucky] + (lucky != main ? p.itemCounts[main] : 0), 1 + (lucky == main ? 1 : 1));
+  EXPECT_EQ(p.expeditionSeed, 0u);
+  EXPECT_TRUE(p.expeditionLuckyItem == EXP_ITEM_NONE);
+
+  // the bag filled up with the lucky kind while away: +10 energy instead
+  Pet q = hatchedPet(7);
+  EXPECT_TRUE(q.startExpedition(15, 3600 * 12, 99, 0, EXP_SITE_COAST, 99, 9, 0, 0));
+  q.itemCounts[q.expeditionLuckyItem] = EXP_ITEM_MAX;
+  q.energy = 40;
+  uint8_t mainQ = q.expeditionRewardItem;
+  q.itemCounts[mainQ] = mainQ == q.expeditionLuckyItem ? EXP_ITEM_MAX - 1 : 0;
+  EXPECT_TRUE(q.claimExpedition(q.expeditionEndEpoch) != EXP_ITEM_NONE);
+  EXPECT_EQ(q.lastClaimLucky, EXP_GAIN_ENERGY);
+  EXPECT_EQ(q.energy, 40 + ADV_BONUS_ENERGY_GAIN);
+}
+
+// A save written by 1.1.0 has no story keys: the trip claims normally and shows no story.
+static void testTripFromBeforeTheStoryStillClaims() {
+  Pet p = hatchedPet(7);
+  EXPECT_TRUE(p.startExpedition(30, 3600 * 12, 99, 0, EXP_SITE_COAST, 99, 4242, 0, 0));
+  EXPECT_TRUE(p.expeditionLuckyItem < EXP_ITEM_COUNT);
+  for (const char *key : { "exseed", "exlucky", "exfit", "exmon" }) p.dbgPrefs().remove(key);
+  p.dbgPrefs().putBool("init", true);  // a pet that was never begun() has no save marker yet
+  p.begin();
+  EXPECT_EQ(p.expeditionSeed, 0u);
+  EXPECT_EQ(p.expeditionLuckyItem, EXP_ITEM_NONE);
+  EXPECT_TRUE(!adventureHasStory(p));
+  EXPECT_TRUE(p.expeditionActive(3600 * 12 + 60));
+  uint8_t before = p.expeditionItemCount();
+  EXPECT_TRUE(p.claimExpedition(p.expeditionEndEpoch) != EXP_ITEM_NONE);
+  EXPECT_EQ(p.expeditionItemCount(), before + 1);
+  EXPECT_EQ(p.lastClaimLucky, EXP_GAIN_NONE);
+}
+
+static void testSeedAndLuckySurviveRestartAndBackup() {
+  Pet p = hatchedPet(7);
+  EXPECT_TRUE(p.startExpedition(60, 3600 * 12, 99, 1, EXP_SITE_COAST, 99, 0xCAFE1234UL, 0, 2));
+  uint8_t lucky = p.expeditionLuckyItem, fit = p.expeditionFit;
+  EXPECT_TRUE(lucky < EXP_ITEM_COUNT);
+  p.expeditionSeed = 0;
+  p.expeditionLuckyItem = EXP_ITEM_NONE;
+  p.expeditionFit = 0;
+  p.expeditionMon = 0;
+  p.dbgPrefs().putBool("init", true);
+  p.begin();  // the restart reads the saved keys
+  EXPECT_TRUE(p.expeditionSeed == 0xCAFE1234UL && p.expeditionLuckyItem == lucky && p.expeditionFit == fit && p.expeditionMon == 7);
+
+  uint8_t bytes[Pet::BACKUP_MAX_BYTES];
+  size_t n = p.exportBackup(bytes, sizeof(bytes));
+  Pet r;
+  EXPECT_TRUE(r.importBackup(bytes, n));
+  EXPECT_TRUE(r.expeditionSeed == 0xCAFE1234UL && r.expeditionLuckyItem == lucky && r.expeditionFit == fit && r.expeditionMon == 7);
+  r.expeditionSeed = 0;
+  r.begin();
+  EXPECT_TRUE(r.expeditionSeed == 0xCAFE1234UL);  // and it was saved by the import
+  AdvStory a, b;
+  adventureStory(p.expeditionSeed, adventureContext(p), &a);
+  adventureStory(r.expeditionSeed, adventureContext(r), &b);
+  EXPECT_TRUE(memcmp(&a, &b, sizeof(a)) == 0);
+}
+
+// Builds a version-3 backup (the 1.1.0 layout: the same bytes without the story fields) of a pet.
+static size_t makeV3Backup(const Pet &p, uint8_t *bytes) {
+  size_t n = p.exportBackup(bytes, Pet::BACKUP_MAX_BYTES);
+  n -= 8;  // seed (4), lucky (1), fit (1), mon (2) were appended in version 4
+  bytes[4] = 3; bytes[5] = 0;
+  bytes[6] = (uint8_t)(n & 255); bytes[7] = (uint8_t)(n >> 8);
+  memset(bytes + 8, 0, 4);
+  uint32_t hash = 2166136261UL;
+  for (size_t i = 0; i < n; i++) hash = (hash ^ bytes[i]) * 16777619UL;
+  memcpy(bytes + 8, &hash, 4);
+  return n;
+}
+
+static void testVersion3BackupStillImports() {
+  Pet p = hatchedPet(7);
+  p.itemCounts[EXP_ITEM_SNACK] = 2;
+  EXPECT_TRUE(p.startExpedition(30, 3600 * 12, 99, 0, EXP_SITE_FOREST, 99, 777, 0));
+  uint8_t bytes[Pet::BACKUP_MAX_BYTES];
+  size_t n = makeV3Backup(p, bytes);
+  Pet r;
+  EXPECT_TRUE(r.importBackup(bytes, n));
+  EXPECT_EQ(r.expeditionSite, EXP_SITE_FOREST);
+  EXPECT_EQ(r.expeditionMinutes, 30);
+  EXPECT_EQ(r.itemCounts[EXP_ITEM_SNACK], 2);
+  EXPECT_EQ(r.expeditionSeed, 0u);                       // a trip from before the story: no story, no lucky find
+  EXPECT_EQ(r.expeditionLuckyItem, EXP_ITEM_NONE);
+  EXPECT_TRUE(r.claimExpedition(r.expeditionEndEpoch) != EXP_ITEM_NONE);
+  EXPECT_TRUE(!r.importBackup(bytes, n - 1));
+  bytes[40] ^= 1;
+  EXPECT_TRUE(!r.importBackup(bytes, n));               // the checksum still guards the old layout
+}
+
+static void testStoryLayoutsFitTheRoundPanel() {
+  const UiRect &t = ADV_POSTCARD_TRIP;
+  EXPECT_TRUE(rectInside(t, 228));
+  EXPECT_TRUE(t.y + t.h <= ADV_DOTS_Y - 6);
+  for (int i : { (int)ADV_T_NAME, (int)ADV_T_TIME, (int)ADV_T_PATH, (int)ADV_T_WALK }) EXPECT_TRUE(!overlap(t, ADV_RECTS_TRIP[i]));
+  // two two-line sentences at size 2 (20 px per line step, 16 px glyph rows) and the gap fit with padding
+  EXPECT_TRUE(ADV_POSTCARD_SHOWN * (ADV_POSTCARD_LINES * 20 - 4) + ADV_POSTCARD_GAP <= t.h - 12);
+  EXPECT_EQ(t.w - 2 * 10, ADV_POSTCARD_TRIP_TEXT_W);
+  EXPECT_EQ(advPostcardCols(ADV_POSTCARD_TRIP_TEXT_W, 2), 25);
+  EXPECT_EQ(advPostcardCols(ADV_POSTCARD_REVEAL_TEXT_W, 1), 48);
+  EXPECT_EQ(ADV_POSTCARD_REVEAL.w - ADV_POSTCARD_REVEAL_TEXT_X - 10, ADV_POSTCARD_REVEAL_TEXT_W);
+  const UiRect &r = ADV_POSTCARD_REVEAL;
+  EXPECT_TRUE(rectInside(r, 228));
+  EXPECT_TRUE(!overlap(r, ADV_RECTS_REVEAL[ADV_R_TITLE]) && !overlap(r, ADV_RECTS_REVEAL[ADV_R_LABEL]));
+  EXPECT_TRUE(ADV_POSTCARD_REVEAL_HEAD_H + ADV_EVENT_MAX * ADV_POSTCARD_LINES * advRevealLineH(1) + (ADV_EVENT_MAX - 1) * advRevealGap(1) + ADV_POSTCARD_REVEAL_FOOT <= r.h);  // five two-line sentences at size 1
+  EXPECT_TRUE(ADV_POSTCARD_REVEAL_HEAD_H + ADV_EVENT_MAX * ADV_POSTCARD_LINES * advRevealLineH(2) + (ADV_EVENT_MAX - 1) * advRevealGap(2) + ADV_POSTCARD_REVEAL_FOOT <= r.h);  // and at size 2
+  EXPECT_TRUE(ADV_RECTS_DEST[ADV_D_LUCK].y + ADV_RECTS_DEST[ADV_D_LUCK].h < ADV_RECTS_DEST[ADV_D_HINT].y);
+  EXPECT_TRUE(ADV_RECTS_DEST[ADV_D_HINT].y + ADV_RECTS_DEST[ADV_D_HINT].h <= ADV_DOTS_Y - 6);
+}
+
+static void testEventEmotesMatchTheKind() {
+  EXPECT_EQ(adventureEventEmote(ADV_EV_SIGHT), EMOTE_EXCLAIM);
+  EXPECT_EQ(adventureEventEmote(ADV_EV_SCENERY), EMOTE_QUESTION);
+  EXPECT_EQ(adventureEventEmote(ADV_EV_LUCKY), EMOTE_SPARKLE);
+  for (uint8_t k = ADV_EV_START; k <= ADV_EV_RARE; k++)
+    EXPECT_TRUE(adventureEventEmote(k) >= EMOTE_QUESTION && adventureEventEmote(k) <= EMOTE_SPARKLE);
+}
+
+static void testSiteBiomesMatchTheDestinations() {
+  for (uint8_t d = 0; d < ADV_DEST_COUNT; d++) EXPECT_EQ(adventureSiteBiome(ADV_DEST[d].site), ADV_DEST[d].biome);
+}
+
 int main() {
   testPagesFollowTheTripState();
   testOpenPageAndRemap();
@@ -429,10 +940,33 @@ int main() {
   testAwayOnlyWhileTheTimerRuns();
   testExploreEmotesStayInRange();
   testPickupFloatsOnceNearTheEnd();
-  testBonusOutcomeMatchesTheRealClaim();
+  testClaimRecordsWhatTheExtrasBecame();
   testRevealEntries();
   testRevealTimeline();
   testRevealLayoutFitsTheRoundPanel();
+  testStoriesAreSoundForEverySiteAndLength();
+  testSameSeedTellsTheSameStory();
+  testSameInputsGiveTheSameHaul();
+  testRareMomentIsAboutOneTripInFifteen();
+  testRareMomentsAreFlavour();
+  testEveryArcAndSightingAppears();
+  testFirstSightingIsTheDrawnResident();
+  testEventsDueFollowTheClock();
+  testStoryTextFitsThePlateInEveryLanguage();
+  testWrapBreaksAtWordsAndCutsLongWords();
+  testLuckOddsRaiseWithFitTimeAndMood();
+  testLuckStaysUnderTheCapAndStarsFollow();
+  testLuckRowTextFits();
+  testTripKeepsWhatItNeedsFromTheStart();
+  testLuckyFindAddsAboutAFifthOfAnItemPerTrip();
+  testLuckyItemObeysCapAndTokenRules();
+  testLuckyFindIsClaimedOrBecomesEnergy();
+  testTripFromBeforeTheStoryStillClaims();
+  testSeedAndLuckySurviveRestartAndBackup();
+  testVersion3BackupStillImports();
+  testStoryLayoutsFitTheRoundPanel();
+  testEventEmotesMatchTheKind();
+  testSiteBiomesMatchTheDestinations();
   if (failures) {
     std::cerr << failures << " adventure test(s) failed\n";
     return 1;

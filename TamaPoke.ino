@@ -51,9 +51,9 @@
 #error "Gen-3 source requires an explicit local-test or release build profile"
 #endif
 #ifdef TAMAPOKE_LOCAL_TEST
-#define FW_VERSION "1.1.0-local"
+#define FW_VERSION "1.2.0-local"
 #elif defined(TAMAPOKE_GEN3_RELEASE)
-#define FW_VERSION "1.1.0"
+#define FW_VERSION "1.2.0"
 #else
 #error "Build profile missing: define TAMAPOKE_LOCAL_TEST or TAMAPOKE_GEN3_RELEASE"
 #endif
@@ -135,8 +135,15 @@ bool adventureRevealOn = false;  // chest reveal after a claim (drawn instead of
 uint32_t adventureRevealT0 = 0;
 uint8_t adventureRevealCount = 0, adventureRevealIdx = 0, adventureRevealBiome = 0, adventureRevealSite = 0;
 bool adventureRevealPopped = false;  // the pop sound of the current opening has played
-AdvRevealEntry adventureRevealEntry[2];
+AdvRevealEntry adventureRevealEntry[ADV_REVEAL_MAX];
+bool adventureRevealPostcard = false;  // the postcard screen comes before the first opening
+AdvStory adventureRevealStory;
+// moments of the story on the main screen (RAM only, never saved)
+static uint32_t advBadgePulseUntil = 0, advGlowUntil = 0, advResHopUntil = 0;
+static bool advLuckyPickup = false;     // float the lucky find's icon up beside the pet
+static uint8_t advLuckyItem = 0;
 void adventureTick(uint32_t now);  // used by loop() before its definition
+uint32_t expeditionNowEpoch();     // used by the TESTTRIP debug command before its definition
 uint8_t mainSceneBiome();          // used by residentsTick() before its definition
 void drawHelpIcon(uint8_t id, int cx, int cy);  // used by renderHelp() before its definition
 bool clockOpen = false;       // pantalla de ajuste de hora (deslizar abajo)
@@ -948,6 +955,17 @@ void handleSerial() {
       pet.ceremony = CER_NONE;
       markUiDirty();
       Serial.printf("testmon #%d %s shiny=%d\n", n, DEX_TBL[n].name, pet.shiny);
+    }
+    Serial.println("DONE");
+  } else if (line.startsWith("TESTTRIP ")) {  // TESTTRIP <site 0-2> <minutes> <seed> [luckyRoll]: start an Adventure with a fixed story
+    int site = -1, minutes = 0;
+    unsigned long seed = 0;
+    int lucky = 99;
+    if (sscanf(line.c_str() + 9, "%d %d %lu %d", &site, &minutes, &seed, &lucky) >= 3 && site >= 0 && site < EXPEDITION_SITE_COUNT) {
+      pet.energy = 100;
+      bool ok = pet.startExpedition((uint8_t)minutes, expeditionNowEpoch(), 99, 0, (ExpeditionSite)site, 99, (uint32_t)seed, (uint8_t)lucky, 0);
+      Serial.printf("testtrip %s lucky=%u\n", ok ? "started" : "refused", pet.expeditionLuckyItem);
+      markUiDirty();
     }
     Serial.println("DONE");
   } else if (line.startsWith("TESTEVO ")) {
@@ -1901,6 +1919,8 @@ void residentsTick() {
   resKey = key;
   resPmd.unload();
   uint32_t seed = (uint32_t)random(0x3fffffff);
+  if (!pet.isEgg() && adventureHasStory(pet) && biome == adventureSiteBiome(pet.expeditionSite))
+    seed = adventureResidentSeed(pet.expeditionSeed);  // the first sighting of the story names this resident
   for (int i = 0; i < 3; i++) {  // first candidate whose pack loads
     uint16_t d = residentPick(biome, night, seed + i, pet.speciesId, nullptr, &resFly);
     if (d && resPmd.load(d, false)) return;
@@ -1929,6 +1949,10 @@ void drawResident(uint32_t now) {
   if (blk > 5) blk = 5;
   int gy = resFly ? 244 + sway(now, 2600, 6) : 262;  // feet line, behind the pet (feet at 304)
   int x0 = x - (a.w / 2) * blk / 2, y0 = gy - ((a.base ? a.base : a.h) / 2) * blk;
+  if (deadlineActive(now, advResHopUntil) && abs(x - (int)beh.x) >= 70) {  // a sighting of the story: two small hops, never on top of the pet
+    uint32_t left = advResHopUntil - now;
+    y0 -= (int)(fabsf(sinf((900 - (int)left) * 0.00698f)) * 14.0f);
+  }
   const uint8_t *fr = a.data + (uint32_t)pmdFrameAt(a, now, true) * a.w * a.h;
   for (int r = 0; r < a.h; r += 2) {
     const uint8_t *row = fr + r * a.w;
@@ -1952,7 +1976,9 @@ void drawResident(uint32_t now) {
 }
 #endif
 
+static bool sceneSkyBodyHidden = false;  // the postcard screen covers the corner where the sun or moon sits
 void drawScene(uint8_t biome, uint32_t now, bool night) {
+  const int skyX = sceneSkyBodyHidden ? -200 : SKY_BODY_X;
   int h = sceneHour();
   uint16_t top, bot;
   if (night)            { top = C565(0x0c, 0x12, 0x24); bot = C565(0x1e, 0x26, 0x46); }
@@ -1973,18 +1999,18 @@ void drawScene(uint8_t biome, uint32_t now, bool night) {
   if (night) {
     drawStars(now);
     uint16_t halo = lerp565(lerp565(top, bot, SKY_BODY_Y, HORIZON), C565(0xe8, 0xee, 0xf5), 2 + sway(now, 5000, 1), 16);
-    gfx->fillCircle(SKY_BODY_X, SKY_BODY_Y, SKY_BODY_R + 6, halo);
-    gfx->fillCircle(SKY_BODY_X, SKY_BODY_Y, SKY_BODY_R, C565(0xe8, 0xee, 0xf5));
-    gfx->fillCircle(SKY_BODY_X + 7, SKY_BODY_Y - 4, SKY_BODY_R - 2, halo);  // crescent cut-out
+    gfx->fillCircle(skyX, SKY_BODY_Y, SKY_BODY_R + 6, halo);
+    gfx->fillCircle(skyX, SKY_BODY_Y, SKY_BODY_R, C565(0xe8, 0xee, 0xf5));
+    gfx->fillCircle(skyX + 7, SKY_BODY_Y - 4, SKY_BODY_R - 2, halo);  // crescent cut-out
   } else if (h < 18 && biome == 6) {  // pale moon behind dim clouds instead of the sun
     uint16_t halo = lerp565(lerp565(top, bot, SKY_BODY_Y, HORIZON), C565(0xe8, 0xee, 0xf5), 3 + sway(now, 5000, 1), 16);
-    gfx->fillCircle(SKY_BODY_X, SKY_BODY_Y, SKY_BODY_R + 6, halo);
-    gfx->fillCircle(SKY_BODY_X, SKY_BODY_Y, SKY_BODY_R, C565(0xd8, 0xdc, 0xea));
+    gfx->fillCircle(skyX, SKY_BODY_Y, SKY_BODY_R + 6, halo);
+    gfx->fillCircle(skyX, SKY_BODY_Y, SKY_BODY_R, C565(0xd8, 0xdc, 0xea));
     drawClouds(now, C565(0x74, 0x6e, 0x90));
   } else if (h < 18) {
     uint16_t sun = h < 8 ? C565(0xff, 0xd9, 0x8a) : C565(0xff, 0xe7, 0x9f);
-    drawSunRays(SKY_BODY_X, SKY_BODY_Y, now, lerp565(top, bot, SKY_BODY_Y, HORIZON), sun);
-    gfx->fillCircle(SKY_BODY_X, SKY_BODY_Y, SKY_BODY_R, sun);
+    drawSunRays(skyX, SKY_BODY_Y, now, lerp565(top, bot, SKY_BODY_Y, HORIZON), sun);
+    gfx->fillCircle(skyX, SKY_BODY_Y, SKY_BODY_R, sun);
     drawClouds(now, C565(0xff, 0xff, 0xff));
   } else {
     int pulse = sway(now, 4200, 2);
@@ -6076,6 +6102,14 @@ void drawAdventureBadge() {
   uint16_t border = state == ADV_BADGE_READY ? UI_BAR_OK : state == ADV_BADGE_AWAY ? 0x4C98 : ink;
   drawEdgeTab(t, ADV_BADGE_RADIUS, gNight ? C565(0x1c, 0x24, 0x3e) : UI_BG_DAY, border, false);
 
+  uint32_t nowMs = millis();
+  if (deadlineActive(nowMs, advBadgePulseUntil)) {  // a new line of the story: two gold rings spread out once
+    int g = (int)((1400 - (advBadgePulseUntil - nowMs)) / 120);
+    for (int ring = 0; ring < 2; ring++) {
+      int gg = g - ring * 5;
+      if (gg > 0 && gg < 9) gfx->drawRoundRect(t.x - gg, t.y - gg, t.w + 2 * gg, t.h + 2 * gg, ADV_BADGE_RADIUS + gg, UI_BAR_WARN);
+    }
+  }
   const int cx = ADV_BADGE_CX, cy = ADV_BADGE_ICON_CY;
   char label[12];
   if (state == ADV_BADGE_AWAY) {
@@ -6276,6 +6310,21 @@ static void drawAdventurePlateText(const UiRect &r, const char *text, uint16_t c
   drawSettingsLabel(r.x, r.y, r.w, r.h, text, advFitSize((int)strlen(text), r.w - 12), color);
 }
 
+// Five-point star: gold when earned, grey with a soft outline otherwise.
+static void drawAdventureStar(int cx, int cy, int r, bool filled) {
+  int px[10], py[10];
+  for (int i = 0; i < 10; i++) {
+    float a = -1.5707963f + i * 0.62831853f;
+    int rr = (i & 1) ? r * 2 / 5 : r;
+    px[i] = cx + (int)(cosf(a) * rr);
+    py[i] = cy + (int)(sinf(a) * rr);
+  }
+  uint16_t col = filled ? UI_BAR_WARN : UI_TRACK;
+  for (int i = 0; i < 10; i++) gfx->fillTriangle(cx, cy, px[i], py[i], px[(i + 1) % 10], py[(i + 1) % 10], col);
+  uint16_t edge = filled ? UI_INK : lerp565(UI_TRACK, UI_INK, 1, 3);
+  for (int i = 0; i < 10; i++) gfx->drawLine(px[i], py[i], px[(i + 1) % 10], py[(i + 1) % 10], edge);
+}
+
 static void drawAdventureDestPage(const AdvDest &d, uint32_t epoch) {
   const UiRect *R = ADV_RECTS_DEST;
   drawScene(d.biome, millis(), gNight);
@@ -6327,6 +6376,15 @@ static void drawAdventureDestPage(const AdvDest &d, uint32_t epoch) {
   drawSettingsCell(go.x, go.y, go.w, go.h, reason == ADV_GO_OK ? UI_BAR_OK : UI_TRACK);
   drawSettingsLabel(go.x, go.y, go.w, go.h, T(S_ADV_GO), 4, reason == ADV_GO_OK ? UI_BG_DAY : UI_WHITE);
 
+  AdvLuck luck = adventureLuckForPet(pet, d.site, minutes, epoch);
+  const UiRect &lr = R[ADV_D_LUCK];
+  drawAdventurePlate(lr, UI_INK);
+  for (uint8_t i = 0; i < 3; i++) drawAdventureStar(lr.x + 22 + i * 26, lr.y + lr.h / 2, 10, i < luck.stars);
+  char why[28];
+  adventureLuckReason(why, sizeof(why), d.site, luck);
+  const int whyX = lr.x + 22 + 3 * 26 - 4, whyW = lr.x + lr.w - 8 - whyX;  // ADV_LUCK_WHY_W
+  drawSettingsLabel(whyX, lr.y, whyW, lr.h, why, (int)strlen(why) * 12 <= whyW ? 2 : 1, luck.stars ? UI_INK : UI_MUTED);
+
   char hint[28];
   const char *text = hint;
   if (reason == ADV_GO_OK) snprintf(hint, sizeof(hint), T(S_ADV_WALK_FMT), 0, Pet::expeditionStepGoal(minutes));
@@ -6350,10 +6408,15 @@ static void drawAdventureTripPage(uint32_t epoch) {
   drawAdventurePlate(R[ADV_T_TIME], ready ? UI_BAR_OK : 0x4C98);
   drawSettingsLabel(R[ADV_T_TIME].x, R[ADV_T_TIME].y, R[ADV_T_TIME].w, R[ADV_T_TIME].h, left, 4, ready ? UI_BAR_OK : 0x4C98);
 
-  // path with the pet marker (a pokeball) at the trip progress
+  // path with the pet marker (a pokeball) at the trip progress; the waypoint heights come from the trip seed
   const UiRect &pr = R[ADV_T_PATH];
   drawAdventurePlate(pr, UI_INK);
-  static const int16_t PX[5] = { 94, 150, 214, 282, 340 }, PY[5] = { 184, 160, 186, 158, 182 };
+  static const int16_t PX[5] = { 94, 150, 214, 282, 340 };
+  const bool story = adventureHasStory(pet);
+  AdvStory st;
+  if (story) adventureStory(pet.expeditionSeed, adventureContext(pet), &st);
+  int16_t PY[5] = { 184, 160, 186, 158, 182 };
+  if (story) for (int i = 0; i < 5; i++) PY[i] = 158 + st.wayY[i];
   uint16_t prog = ready ? 1000 : adventureProgressPermille(pet, epoch);
   int seg = prog * 4 / 1000;
   if (seg > 3) seg = 3;
@@ -6376,6 +6439,19 @@ static void drawAdventureTripPage(uint32_t epoch) {
   }
   gfx->fillCircle(PX[0], PY[0], 5, UI_BAR_OK);
   drawAdventureChest(356, 166, 2);
+  uint8_t due = 0;
+  if (story) {  // a gold mark on the route for every event that has happened
+    due = adventureStoryDue(st, adventureElapsedSec(pet, epoch));
+    for (uint8_t i = 0; i < due; i++) {
+      uint16_t pm = adventureMarkPermille(st.ev[i], pet.expeditionMinutes);
+      int sg = pm * 4 / 1000;
+      if (sg > 3) sg = 3;
+      int fr = pm * 4 - sg * 1000;
+      int ex = PX[sg] + (PX[sg + 1] - PX[sg]) * fr / 1000, ey = PY[sg] + (PY[sg + 1] - PY[sg]) * fr / 1000 + 1;
+      gfx->fillCircle(ex, ey, 6, UI_INK);
+      gfx->fillCircle(ex, ey, 4, UI_BAR_WARN);
+    }
+  }
   drawAdventureMiniBall(mx, my - 8, 9);
 
   char walk[30];
@@ -6384,6 +6460,39 @@ static void drawAdventureTripPage(uint32_t epoch) {
   else snprintf(walk, sizeof(walk), T(S_ADV_WALK_FMT), pet.expeditionSteps, Pet::expeditionStepGoal(pet.expeditionMinutes));
   drawAdventurePlate(R[ADV_T_WALK], earned ? UI_BAR_OK : UI_INK);
   drawAdventurePlateText(R[ADV_T_WALK], walk, earned ? UI_BAR_OK : UI_INK);
+
+  if (!ready && due) {  // the last two lines of the story at size 2, newest in ink
+    const UiRect &pc = ADV_POSTCARD_TRIP;
+    drawAdventurePlate(pc, UI_INK);
+    char lines[ADV_POSTCARD_SHOWN][ADV_POSTCARD_LINES][ADV_LINE_MAX];
+    uint8_t lc[ADV_POSTCARD_SHOWN], sz[ADV_POSTCARD_SHOWN];
+    uint8_t first = due > ADV_POSTCARD_SHOWN ? (uint8_t)(due - ADV_POSTCARD_SHOWN) : 0, shown = (uint8_t)(due - first);
+    char sentence[96];
+    int total = 0;
+    for (uint8_t i = 0; i < shown; i++) {
+      adventureEventText(st.ev[first + i], sentence, sizeof(sentence));
+      sz[i] = 2;
+      lc[i] = adventureWrap(sentence, advPostcardCols(ADV_POSTCARD_TRIP_TEXT_W, 2), ADV_POSTCARD_LINES, lines[i]);
+      if (lc[i] > ADV_POSTCARD_LINES) {  // too long for size 2 in this language: size 1
+        sz[i] = 1;
+        lc[i] = adventureWrap(sentence, advPostcardCols(ADV_POSTCARD_TRIP_TEXT_W, 1), ADV_POSTCARD_LINES, lines[i]);
+        if (lc[i] > ADV_POSTCARD_LINES) lc[i] = ADV_POSTCARD_LINES;
+      }
+      total += lc[i] * 8 * sz[i] + (lc[i] - 1) * 2 * sz[i] + ADV_POSTCARD_GAP;
+    }
+    total -= ADV_POSTCARD_GAP;
+    int y = pc.y + (pc.h - total) / 2;
+    for (uint8_t i = 0; i < shown; i++) {
+      gfx->setTextSize(sz[i]);
+      gfx->setTextColor(i == shown - 1 ? UI_INK : lerp565(UI_INK, UI_WHITE, 1, 3));
+      for (uint8_t l = 0; l < lc[i]; l++) {
+        gfx->setCursor(pc.x + 10, y);
+        gfx->print(lines[i][l]);
+        y += 8 * sz[i] + 2 * sz[i];
+      }
+      y += ADV_POSTCARD_GAP - 2 * sz[i];
+    }
+  }
 
   if (ready) {
     bool blocked = pet.expeditionClaimBlocked();  // the bag cannot take the find yet
@@ -6492,8 +6601,55 @@ static void adventureRevealNext() {
 }
 
 static void adventureRevealPopSound() {
-  sfxPlay(adventureRevealEntry[adventureRevealIdx].bonus ? SFX_EXPEDITION_FOUND : SFX_EXPEDITION_CLAIM);
+  sfxPlay(adventureRevealEntry[adventureRevealIdx].source != ADV_SRC_MAIN ? SFX_EXPEDITION_FOUND : SFX_EXPEDITION_CLAIM);
   adventureRevealPopped = true;
+}
+
+// The story of the trip on one plate: the first screen of the claim reveal.
+static void drawAdventurePostcard(uint32_t now) {
+  const UiRect *R = ADV_RECTS_REVEAL;
+  gNight = isVisualNight(sceneHour(), pet.sleeping);
+  sceneSkyBodyHidden = true;
+  drawScene(adventureRevealBiome, now, gNight);
+  sceneSkyBodyHidden = false;
+  drawAdventureRibbon(R[ADV_R_TITLE], adventureRevealSite);
+  const UiRect &pc = ADV_POSTCARD_REVEAL;
+  drawAdventurePlate(pc, UI_INK);
+  gfx->setTextSize(2);
+  gfx->setTextColor(UI_BAR_WARN);
+  gfx->setCursor(pc.x + 12, pc.y + 8);
+  gfx->print(T(S_ADV_POSTCARD));
+  gfx->fillRect(pc.x + 10, pc.y + 26, pc.w - 20, 2, UI_TRACK);
+  // size 2 when every sentence fits two lines and all of them fit under the heading, else size 1
+  char lines[ADV_EVENT_MAX][ADV_POSTCARD_LINES][ADV_LINE_MAX], sentence[96];
+  uint8_t lc[ADV_EVENT_MAX], size = 2;
+  const int room = pc.h - ADV_POSTCARD_REVEAL_HEAD_H - ADV_POSTCARD_REVEAL_FOOT;
+  for (;;) {
+    int need = 0;
+    bool fits = true;
+    for (uint8_t i = 0; i < adventureRevealStory.count; i++) {
+      adventureEventText(adventureRevealStory.ev[i], sentence, sizeof(sentence));
+      lc[i] = adventureWrap(sentence, advPostcardCols(ADV_POSTCARD_REVEAL_TEXT_W, size), ADV_POSTCARD_LINES, lines[i]);
+      if (lc[i] > ADV_POSTCARD_LINES) { fits = false; lc[i] = ADV_POSTCARD_LINES; }
+      need += lc[i] * advRevealLineH(size) + advRevealGap(size);
+    }
+    if (size == 1 || (fits && need - advRevealGap(size) <= room)) break;
+    size = 1;
+  }
+  int y = pc.y + ADV_POSTCARD_REVEAL_HEAD_H;
+  gfx->setTextSize(size);
+  gfx->setTextColor(UI_INK);
+  for (uint8_t i = 0; i < adventureRevealStory.count; i++) {
+    gfx->fillCircle(pc.x + 14, y + 4 * size - 1, 3, UI_BAR_WARN);
+    for (uint8_t l = 0; l < lc[i]; l++) {
+      gfx->setCursor(pc.x + ADV_POSTCARD_REVEAL_TEXT_X, y);
+      gfx->print(lines[i][l]);
+      y += advRevealLineH(size);
+    }
+    y += advRevealGap(size);
+  }
+  drawAdventurePlate(R[ADV_R_LABEL], UI_INK);
+  drawAdventurePlateText(R[ADV_R_LABEL], T(S_ADV_TAP), UI_INK);
 }
 
 // One frame of the chest reveal: the closed chest, the lid opening, the item popping up.
@@ -6503,11 +6659,13 @@ static void drawAdventureReveal(uint32_t now, uint32_t el) {
   gNight = isVisualNight(sceneHour(), pet.sleeping);
   drawScene(adventureRevealBiome, now, gNight);
 
-  if (!e.bonus) {
+  if (e.source == ADV_SRC_MAIN) {
     drawAdventureRibbon(R[ADV_R_TITLE], adventureRevealSite);
   } else {
+    const char *title = T(e.source == ADV_SRC_LUCKY ? S_ADV_LUCKY : S_EXP_WALK_EARNED);
     drawSettingsCell(R[ADV_R_TITLE].x, R[ADV_R_TITLE].y, R[ADV_R_TITLE].w, R[ADV_R_TITLE].h, UI_BAR_WARN);
-    drawSettingsLabel(R[ADV_R_TITLE].x, R[ADV_R_TITLE].y, R[ADV_R_TITLE].w, R[ADV_R_TITLE].h, T(S_EXP_WALK_EARNED), 2, UI_INK);
+    drawSettingsLabel(R[ADV_R_TITLE].x, R[ADV_R_TITLE].y, R[ADV_R_TITLE].w, R[ADV_R_TITLE].h, title,
+                      advFitSize((int)strlen(title), R[ADV_R_TITLE].w - 12), UI_INK);
   }
 
   const UiRect &C = R[ADV_R_CHEST];
@@ -6551,7 +6709,7 @@ static void drawAdventureReveal(uint32_t now, uint32_t el) {
       gfx->fillRect(sx - 6, sy - 1, 13, 3, UI_BAR_WARN);
     }
     char label[28];
-    if (e.kind == ADV_BONUS_ENERGY) snprintf(label, sizeof(label), "+%u %s", ADV_BONUS_ENERGY_GAIN, T(S_BAR_ENE));
+    if (e.kind == EXP_GAIN_ENERGY) snprintf(label, sizeof(label), "+%u %s", ADV_BONUS_ENERGY_GAIN, T(S_BAR_ENE));
     else snprintf(label, sizeof(label), T(S_FOUND_ITEM_FMT), T(expeditionItemText((ExpeditionItem)e.item)));
     drawAdventurePlate(R[ADV_R_LABEL], UI_INK);
     drawAdventurePlateText(R[ADV_R_LABEL], label, UI_INK);
@@ -6559,6 +6717,11 @@ static void drawAdventureReveal(uint32_t now, uint32_t el) {
 }
 
 void renderAdventure() {
+  if (adventureRevealOn && adventureRevealPostcard) {
+    drawAdventurePostcard(millis());
+    flushStampedFrame();
+    return;
+  }
   if (adventureRevealOn) {
     uint32_t now = millis(), el = now - adventureRevealT0;
     if (!adventureRevealPopped && el >= ADV_REVEAL_OPEN_MS) adventureRevealPopSound();
@@ -6597,12 +6760,53 @@ static void adventureSyncTrip() {
   adventureDirty = true;
 }
 
+// A new line of the story came due while the pet is away: it reacts on the main screen. Lines that came
+// due while the screen was off or another screen was open just appear in the log. One reaction per line.
+static void adventureStoryMoment(uint32_t now) {
+  static uint32_t trackedEnd = 0;
+  static uint8_t shown = 0;
+  uint32_t epoch = expeditionNowEpoch();
+  if (!adventureHasStory(pet) || !pet.expeditionActive(epoch)) { trackedEnd = 0; return; }
+  AdvStory st;
+  adventureStory(pet.expeditionSeed, adventureContext(pet), &st);
+  uint8_t due = adventureStoryDue(st, adventureElapsedSec(pet, epoch));
+  if (trackedEnd != pet.expeditionEndEpoch) {  // first look at this trip (also after a restart): no replay
+    trackedEnd = pet.expeditionEndEpoch;
+    shown = due;
+#ifdef TAMAPOKE_LOCAL_TEST
+    Serial.printf("ADVSTORY seed=%lu n=%u lucky=%u:", (unsigned long)pet.expeditionSeed, st.count, pet.expeditionLuckyItem);
+    for (uint8_t i = 0; i < st.count; i++) Serial.printf(" %u@%us", st.ev[i].kind, st.ev[i].sec);
+    Serial.println();
+#endif
+    return;
+  }
+  if (due <= shown) return;
+  const AdvEvent &e = st.ev[due - 1];
+  shown = due;
+  if (screenOff || adventureOverlayUp() || pet.sleeping) return;
+  emoteKind = adventureEventEmote(e.kind);
+  emoteUntil = now + 2600;
+  nextEmoteAt = now + adventureEmoteDelayMs(random(6000));
+  advBadgePulseUntil = now + 1400;
+  if (e.kind == ADV_EV_SIGHT) advResHopUntil = now + 900;
+  if (e.kind == ADV_EV_LUCKY) {
+    advLuckyPickup = true;
+    advLuckyItem = (uint8_t)e.slot;
+    sfxPlay(SFX_EXPEDITION_FOUND);
+  }
+  if (e.kind == ADV_EV_RARE) {
+    advGlowUntil = now + 1800;
+    speciesChirpPlay((int16_t)e.slot);
+  }
+}
+
 // Called from loop(): follows the trip state and redraws the TRIP page about once a second.
 void adventureTick(uint32_t now) {
   static uint32_t lastTick = 0;
   if (now - lastTick < 500UL) return;
   lastTick = now;
   adventureSyncTrip();
+  adventureStoryMoment(now);
   if (!adventureOpen) return;
   static uint32_t lastEpoch = 0;
   uint32_t epoch = expeditionNowEpoch();
@@ -6644,6 +6848,14 @@ void adventureGoPage(int dir) {
 }
 
 void adventureTap(int16_t x, int16_t y) {
+  if (adventureRevealOn && adventureRevealPostcard) {  // a tap on the postcard goes on to the chest
+    adventureRevealPostcard = false;
+    adventureRevealT0 = millis();
+    adventureRevealPopped = false;
+    adventureDirty = true;
+    sfxPlay(SFX_TAP);
+    return;
+  }
   if (adventureRevealOn) {  // a tap skips the opening that is playing
     if (adventureRevealSkippable(millis() - adventureRevealT0)) {
       if (!adventureRevealPopped) adventureRevealPopSound();
@@ -6678,7 +6890,8 @@ void adventureTap(int16_t x, int16_t y) {
     if (uiRectHit(R[ADV_D_GO], x, y)) {
       uint8_t minutes = ADV_CHIP_MINUTES[adventureChip];
       if (adventureGoReason(pet, minutes, epoch) == ADV_GO_OK &&
-          pet.startExpedition(minutes, epoch, (uint8_t)random(100), (uint8_t)random(4), (ExpeditionSite)pg.site, (uint8_t)random(100))) {
+          pet.startExpedition(minutes, epoch, (uint8_t)random(100), (uint8_t)random(4), (ExpeditionSite)pg.site, (uint8_t)random(100),
+                              (uint32_t)random(0x7ffffffe) + 1, (uint8_t)random(100), (uint8_t)random(4))) {
         sfxPlay(SFX_EXPEDITION_START);
         adventureSyncTrip();
         adventurePage = adventureTripPageIndex(true);
@@ -6695,17 +6908,17 @@ void adventureTap(int16_t x, int16_t y) {
         sfxPlay(SFX_DENY);
         return;
       }
-      uint8_t before[EXP_ITEM_COUNT];
-      for (uint8_t i = 0; i < EXP_ITEM_COUNT; i++) before[i] = pet.itemCounts[i];
-      bool bonusEarned = pet.expeditionWalkBonusEarned();
-      uint8_t bonusItem = pet.expeditionBonusItem;
+      uint8_t bonusItem = pet.expeditionBonusItem, luckyItem = pet.expeditionLuckyItem;
       uint8_t site = pet.expeditionSite < EXPEDITION_SITE_COUNT ? pet.expeditionSite : EXP_SITE_COAST;
+      const bool hadStory = adventureHasStory(pet);  // the claim clears the trip, so keep the story for the postcard
+      if (hadStory) adventureStory(pet.expeditionSeed, adventureContext(pet), &adventureRevealStory);
       ExpeditionItem item = pet.claimExpedition(epoch);
       if (item == EXP_ITEM_NONE) {
         sfxPlay(SFX_DENY);
       } else {
-        uint8_t outcome = adventureBonusOutcome(bonusEarned, bonusItem, item, before, pet.itemCounts);
-        adventureRevealCount = adventureRevealEntries(item, outcome, bonusItem, adventureRevealEntry);
+        adventureRevealPostcard = hadStory;
+        adventureRevealCount = adventureRevealEntries(item, pet.lastClaimLucky, luckyItem, pet.lastClaimBonus, bonusItem,
+                                                      adventureRevealEntry);
         adventureRevealIdx = 0;
         adventureRevealSite = site;
         adventureRevealBiome = adventureDest(site).biome;
@@ -7610,26 +7823,55 @@ void drawEmote(uint32_t now, int cx) {
   }
 }
 
-// Near the end of a trip the icon of the item the pet found floats up beside it, once.
+// Near the end of a trip the icon of the item the pet found floats up beside it, once. The lucky find of
+// the story floats up the same way when its line comes due, with a small burst of sparkles.
 void drawAdventurePickup(uint32_t now, int petX) {
   static uint32_t shownForEnd = 0, startedAt = 0;
-  static bool running = false;
+  static bool running = false, lucky = false;
+  static uint8_t item = 0;
   if (pet.sleeping) return;
-  if (!running && shownForEnd != pet.expeditionEndEpoch && adventurePickupDue(pet, expeditionNowEpoch())) {
+  if (!running && advLuckyPickup) {
+    startedAt = now;
+    running = true;
+    lucky = true;
+    item = advLuckyItem;
+  } else if (!running && shownForEnd != pet.expeditionEndEpoch && adventurePickupDue(pet, expeditionNowEpoch())) {
     shownForEnd = pet.expeditionEndEpoch;
     startedAt = now;
     running = true;
+    lucky = false;
+    item = pet.expeditionRewardItem;
   }
+  advLuckyPickup = false;
   if (!running) return;
   uint32_t elapsed = now - startedAt;
   if (elapsed >= ADV_PICKUP_MS) { running = false; return; }
   int x = petX + 44, y = PET_GROUND - 78 - adventurePickupRise(elapsed);
   gfx->fillCircle(x, y, 17, UI_WHITE);
   gfx->drawCircle(x, y, 17, UI_INK);
-  drawAdventureItemIcon(x, y, pet.expeditionRewardItem, 12, false);
-  if ((elapsed / 120) % 2 == 0) {  // sparkle beside the icon
+  drawAdventureItemIcon(x, y, item, 12, false);
+  if (lucky) {  // sparkle burst: six points fly outward from the icon
+    int d = 20 + (int)(elapsed * 24UL / ADV_PICKUP_MS);
+    for (int k = 0; k < 6; k++) {
+      float a = k * 1.0471976f + elapsed * 0.002f;
+      int sx = x + (int)(cosf(a) * d), sy = y + (int)(sinf(a) * d);
+      gfx->fillRect(sx - 1, sy - 4, 3, 9, UI_BAR_WARN);
+      gfx->fillRect(sx - 4, sy - 1, 9, 3, UI_BAR_WARN);
+    }
+  } else if ((elapsed / 120) % 2 == 0) {  // sparkle beside the icon
     gfx->fillRect(x + 18, y - 20, 3, 9, UI_BAR_WARN);
     gfx->fillRect(x + 15, y - 17, 9, 3, UI_BAR_WARN);
+  }
+}
+
+// Rare moment of the story: a short golden glow rings the pet.
+void drawAdventureGlow(uint32_t now, int petX) {
+  if (!deadlineActive(now, advGlowUntil)) return;
+  int t = 1800 - (int)(advGlowUntil - now);
+  for (int k = 0; k < 3; k++) {
+    int r = 40 + (t / 12 + k * 22) % 66;
+    gfx->drawCircle(petX, PET_GROUND - 70, r, UI_BAR_WARN);
+    gfx->drawCircle(petX, PET_GROUND - 70, r + 1, UI_BAR_WARN);
   }
 }
 
@@ -7677,6 +7919,7 @@ void drawPetPMD() {
   if (pet.showHeart()) drawMap(SPR_HEART, 32, (int)beh.x + 50, PET_GROUND - 190, 2, false);
   drawEmote(now, (int)beh.x);
   drawAdventurePickup(now, (int)beh.x);
+  drawAdventureGlow(now, (int)beh.x);
 }
 
 // sprite animado desde la SD: zoom entero por pixel, frames a su ritmo

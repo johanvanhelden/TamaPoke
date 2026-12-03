@@ -90,7 +90,7 @@ build/sfx_tests.o: sfx_tests.cpp ../sfx_synth.h ../settings_ui.h ../audio.h | bu
 build/adventure_tests: build/adventure_tests.o build/pet.o build/species_chirp.o build/thumb_format.o build/audio_stub.o build/i18n.o
 	$(CXX) $(CXXFLAGS) build/adventure_tests.o build/pet.o build/species_chirp.o build/thumb_format.o build/audio_stub.o build/i18n.o -o $@
 
-build/adventure_tests.o: adventure_tests.cpp ../adventure_ui.h ../nav_ui.h ../pet.h ../i18n.h | build
+build/adventure_tests.o: adventure_tests.cpp ../adventure.h ../adventure_ui.h ../nav_ui.h ../pet.h ../i18n.h | build
 	$(CXX) $(CXXFLAGS) -c adventure_tests.cpp -o $@
 
 build/main_ui_tests: build/main_ui_tests.o build/pet.o build/species_chirp.o build/thumb_format.o build/audio_stub.o build/i18n.o

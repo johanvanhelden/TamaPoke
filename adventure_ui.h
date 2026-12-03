@@ -2,6 +2,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+#include "adventure.h"
 #include "i18n.h"
 #include "nav_ui.h"
 #include "pet.h"
@@ -65,9 +66,6 @@ inline bool adventureTripVisible(const Pet &p, uint32_t nowEpoch) {
 }
 
 // ---- destinations ----
-#define ADV_BIOME_COAST 1
-#define ADV_BIOME_FOREST 2
-#define ADV_BIOME_VOLCANO 3
 #define ADV_FINDS_MAX 4
 
 struct AdvDest {
@@ -91,6 +89,19 @@ inline const AdvDest &adventureDest(uint8_t site) {
   for (uint8_t i = 0; i < ADV_DEST_COUNT; i++)
     if (ADV_DEST[i].site == site) return ADV_DEST[i];
   return ADV_DEST[0];
+}
+
+// Width of the reason text next to the stars of the luck row (px); English fits it at size 2.
+#define ADV_LUCK_WHY_W 196
+
+// Why the trip is lucky: "FIT + DAY", "GOOD FIT" or the time alone, or the no-bonus text. The English
+// forms fit at text size 2 next to the stars.
+inline void adventureLuckReason(char *buf, size_t n, uint8_t site, const AdvLuck &l) {
+  StrId when = site == EXP_SITE_VOLCANO ? S_ADV_LUCK_EVE : site == EXP_SITE_FOREST ? S_ADV_LUCK_NIGHT : S_ADV_LUCK_DAY;
+  if (l.fit && l.time) snprintf(buf, n, "%s + %s", T(S_ADV_LUCK_FITSHORT), T(when));
+  else if (l.fit) snprintf(buf, n, "%s", T(S_ADV_LUCK_FIT));
+  else if (l.time) snprintf(buf, n, "%s", T(when));
+  else snprintf(buf, n, "%s", T(S_ADV_LUCK_NONE));
 }
 
 // ---- trip chips ----
@@ -187,6 +198,14 @@ enum : uint8_t { EMOTE_QUESTION = 10, EMOTE_EXCLAIM, EMOTE_SPARKLE };
 inline uint8_t adventureEmoteKind(uint32_t roll) {
   return (uint8_t)(EMOTE_QUESTION + roll % 3);
 }
+// The emote that goes with a story event (a sighting startles, a find or a joke sparkles).
+inline uint8_t adventureEventEmote(uint8_t kind) {
+  switch (kind) {
+    case ADV_EV_SIGHT: case ADV_EV_MISHAP: case ADV_EV_RARE: return EMOTE_EXCLAIM;
+    case ADV_EV_SCENERY: case ADV_EV_WEATHER: case ADV_EV_ARC_SETUP: return EMOTE_QUESTION;
+    default: return EMOTE_SPARKLE;
+  }
+}
 // Pause until the next explore emote: 5 to 10.9 s.
 inline uint32_t adventureEmoteDelayMs(uint32_t roll) {
   return 5000UL + roll % 6000UL;
@@ -210,31 +229,29 @@ inline uint8_t adventurePickupRise(uint32_t elapsedMs) {
 }
 
 // ---- claim reveal ----
-// What the walk bonus turned into when the trip was claimed (mirrors Pet::claimExpedition:
-// one more item of the bonus kind when the bag can take it, otherwise +10 energy).
-enum : uint8_t { ADV_BONUS_NONE = 0, ADV_BONUS_ITEM, ADV_BONUS_ENERGY };
+// What the extras turned into when the trip was claimed is recorded by Pet::claimExpedition
+// (lastClaimLucky, lastClaimBonus: EXP_GAIN_*): one more item when the bag can take it,
+// otherwise +10 energy.
 #define ADV_BONUS_ENERGY_GAIN 10
 
-// countsBefore/countsAfter: itemCounts around the claim; reward: the item the claim returned.
-inline uint8_t adventureBonusOutcome(bool bonusEarned, uint8_t bonusItem, uint8_t reward,
-                                     const uint8_t *countsBefore, const uint8_t *countsAfter) {
-  if (!bonusEarned || bonusItem >= EXP_ITEM_COUNT) return ADV_BONUS_NONE;
-  int gained = (int)countsAfter[bonusItem] - (int)countsBefore[bonusItem] - (bonusItem == reward ? 1 : 0);
-  return gained > 0 ? ADV_BONUS_ITEM : ADV_BONUS_ENERGY;
-}
-
-// One chest opening: the main find, then the walk bonus when earned.
+// One chest opening: the main find, the lucky find when there was one, then the walk bonus when earned.
+enum : uint8_t { ADV_SRC_MAIN = 0, ADV_SRC_LUCKY, ADV_SRC_WALK };
+#define ADV_REVEAL_MAX 3
 struct AdvRevealEntry {
-  uint8_t kind;  // ADV_BONUS_ITEM (an item icon) or ADV_BONUS_ENERGY (+10 energy, shown with the tonic icon)
-  uint8_t item;  // ExpeditionItem to draw
-  bool bonus;    // true for the walk bonus entry
+  uint8_t kind;    // EXP_GAIN_ITEM (an item icon) or EXP_GAIN_ENERGY (+10 energy, shown with the tonic icon)
+  uint8_t item;    // ExpeditionItem to draw
+  uint8_t source;  // ADV_SRC_*
 };
 
-inline uint8_t adventureRevealEntries(uint8_t reward, uint8_t bonusOutcome, uint8_t bonusItem, AdvRevealEntry out[2]) {
-  out[0] = { ADV_BONUS_ITEM, reward, false };
-  if (bonusOutcome == ADV_BONUS_ITEM) { out[1] = { ADV_BONUS_ITEM, bonusItem, true }; return 2; }
-  if (bonusOutcome == ADV_BONUS_ENERGY) { out[1] = { ADV_BONUS_ENERGY, EXP_ITEM_ENERGY, true }; return 2; }
-  return 1;
+inline uint8_t adventureRevealEntries(uint8_t reward, uint8_t luckyOutcome, uint8_t luckyItem, uint8_t bonusOutcome,
+                                      uint8_t bonusItem, AdvRevealEntry out[ADV_REVEAL_MAX]) {
+  uint8_t n = 0;
+  out[n++] = { EXP_GAIN_ITEM, reward, ADV_SRC_MAIN };
+  if (luckyOutcome == EXP_GAIN_ITEM) out[n++] = { EXP_GAIN_ITEM, luckyItem, ADV_SRC_LUCKY };
+  else if (luckyOutcome == EXP_GAIN_ENERGY) out[n++] = { EXP_GAIN_ENERGY, EXP_ITEM_ENERGY, ADV_SRC_LUCKY };
+  if (bonusOutcome == EXP_GAIN_ITEM) out[n++] = { EXP_GAIN_ITEM, bonusItem, ADV_SRC_WALK };
+  else if (bonusOutcome == EXP_GAIN_ENERGY) out[n++] = { EXP_GAIN_ENERGY, EXP_ITEM_ENERGY, ADV_SRC_WALK };
+  return n;
 }
 
 // Timeline of one opening (ms): the chest rattles closed, the lid cracks, swings back on its hinge
@@ -343,7 +360,7 @@ inline bool advInsideCircle(int x, int y, int r) {
 
 // Page element rows (shared by drawing and touch handling). Everything stays inside the
 // circle of radius 228 around (233, 233) and above the pager dots (y 372).
-enum : uint8_t { ADV_D_NAME = 0, ADV_D_FINDS, ADV_D_CHIP0, ADV_D_CHIP1, ADV_D_CHIP2, ADV_D_GO, ADV_D_HINT, ADV_D_COUNT };
+enum : uint8_t { ADV_D_NAME = 0, ADV_D_FINDS, ADV_D_CHIP0, ADV_D_CHIP1, ADV_D_CHIP2, ADV_D_GO, ADV_D_LUCK, ADV_D_HINT, ADV_D_COUNT };
 static const UiRect ADV_RECTS_DEST[ADV_D_COUNT] = {
   { 133, 34, 200, 34 },   // place name ribbon
   { 93, 80, 280, 48 },    // find icons
@@ -351,7 +368,8 @@ static const UiRect ADV_RECTS_DEST[ADV_D_COUNT] = {
   { 181, 142, 104, 60 },
   { 296, 142, 104, 60 },
   { 133, 218, 200, 60 },  // GO
-  { 83, 290, 300, 26 },   // why GO is disabled
+  { 83, 290, 300, 26 },   // luck: stars and why
+  { 83, 326, 300, 26 },   // walk bonus, or why GO is disabled
 };
 
 enum : uint8_t { ADV_T_NAME = 0, ADV_T_TIME, ADV_T_PATH, ADV_T_WALK, ADV_T_CLAIM, ADV_T_NOTE, ADV_T_COUNT };
@@ -363,6 +381,17 @@ static const UiRect ADV_RECTS_TRIP[ADV_T_COUNT] = {
   { 133, 252, 200, 60 },  // CLAIM (ready only)
   { 83, 322, 300, 26 },   // note under CLAIM
 };
+
+// Postcard plate of the TRIP page, below the walk bonus line. It takes the place of CLAIM and its
+// note, so it is only drawn while the trip is away. The last two lines of the story at text size 2
+// (newest in ink, the one before it muted); a line that does not fit two lines falls back to size 1.
+static const UiRect ADV_POSTCARD_TRIP = { 70, 252, 326, 96 };
+#define ADV_POSTCARD_TRIP_TEXT_W 306  // text width inside the plate (10 px padding each side)
+#define ADV_POSTCARD_LINES 2          // a sentence wraps to at most two lines
+#define ADV_POSTCARD_SHOWN 2          // lines on the TRIP page
+#define ADV_POSTCARD_GAP 6
+// Characters per line for a text width at a size (6 px per size step).
+inline uint8_t advPostcardCols(int textWidthPx, uint8_t size) { return (uint8_t)(textWidthPx / (6 * size)); }
 
 enum : uint8_t { ADV_B_TITLE = 0, ADV_B_TILE0, ADV_B_TILE1, ADV_B_TILE2, ADV_B_TILE3, ADV_B_COUNT };
 static const UiRect ADV_RECTS_BAG[ADV_B_COUNT] = {
@@ -401,6 +430,15 @@ static const UiRect ADV_RECTS_REVEAL[ADV_R_COUNT] = {
   { 83, 300, 300, 30 },   // what was found
 };
 #define ADV_REVEAL_CHEST_SCALE 7
+// The postcard screen that opens the reveal: the whole story (up to five sentences) on one plate.
+static const UiRect ADV_POSTCARD_REVEAL = { 70, 80, 326, 214 };
+#define ADV_POSTCARD_REVEAL_TEXT_X 24   // text starts this far into the plate (after the bullet)
+#define ADV_POSTCARD_REVEAL_TEXT_W 292  // from there to 10 px before the right edge
+#define ADV_POSTCARD_REVEAL_HEAD_H 32   // heading and rule above the text
+#define ADV_POSTCARD_REVEAL_FOOT 6      // padding under the text
+// Line step and gap between sentences: size 2 is tight so that five two-line sentences still fit.
+inline int advRevealLineH(uint8_t size) { return size == 2 ? 16 : 10; }
+inline int advRevealGap(uint8_t size) { return size == 2 ? 4 : 8; }
 
 // Pager row (the settings/picker pager): previous / close / next.
 static const UiRect ADV_NAV_PREV = { 126, 392, 56, 44 };

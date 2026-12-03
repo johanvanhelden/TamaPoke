@@ -28,6 +28,14 @@ plain version.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-03
+
+### Added
+
+- Adventure tells a short story while the pet is away. Every trip gets its own seed (saved), and 2 to 5 lines appear at seeded moments: scenery, a wild Pokemon of the place, a personality line, a bit of weather, a harmless mishap and now and then a two-step little tale; about one trip in 15 has a rare moment (a legendary glimpse or a shiny sighting, flavour only). The TRIP page draws a seeded route with a gold mark per event and a postcard with the last three lines; the whole story is the first screen of the chest reveal. On the main screen the pet reacts to each new line (an emote that fits it, a pulse of the badge, the resident of the place hops, a glow and that species' chirp for a rare moment). Every line is a full sentence in all six languages.
+- Lucky find: a trip can bring one extra supply (6 / 10 / 14 % at 15 / 30 / 60 minutes, +10 for a type that suits the place, +5 in its favoured time of day, +3 or +6 for a happy pet, at most 35 %). The destination page shows 0 to 3 stars and why; the extra item has its own opening in the chest reveal and turns into +10 energy when the bag cannot take it.
+- Saves stay compatible: new NVS keys (`exseed`, `exlucky`, `exfit`, `exmon`) with safe defaults, so a trip started on 1.1.0 simply shows no story and no lucky find. Backups are version 4; version 3 backups still import. The in-game guide, README and the `TESTTRIP` debug command (local profile only) cover the new Adventure.
+
 ### Changed
 
 - Minigames and battles are easier to reach from the main screen. A GAMES tab on the right edge (mirroring the Adventure tab, with an orange dot while today's play-a-game goal is open) opens the minigame picker, and the Pokeball button now opens a Battle panel with WILD BATTLE and TRAIN STRENGTH instead of the minigames. The bottom row follows the day: food, Pokeball, bath, sleep (bath and sleep swapped places). The Battle card keeps the stats and streaks but no longer holds the two buttons. The sun and moon moved (and shrank a little) to the clear sky between the title and the new tab. The in-game guide and README describe the new way in. Saves are unchanged.

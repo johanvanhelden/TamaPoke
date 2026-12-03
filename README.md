@@ -3,7 +3,7 @@
 [![Flash in browser](https://img.shields.io/badge/flash-in%20browser-FF6B00?logo=googlechrome&logoColor=white)](https://johanvanhelden.github.io/TamaPoke/)
 [![MakerWorld](https://img.shields.io/badge/MakerWorld-3D%20case-00AE42?logo=bambulab&logoColor=white)](https://makerworld.com/es/models/2937822-tamapoke-a-pokemon-pokeball-tamagotchi)
 ![Board](https://img.shields.io/badge/board-ESP32--S3%20round%20AMOLED-E7352C?logo=espressif&logoColor=white)
-![Firmware](https://img.shields.io/badge/firmware-v1.1.0-4F93C4)
+![Firmware](https://img.shields.io/badge/firmware-v1.2.0-4F93C4)
 ![Pokédex](https://img.shields.io/badge/Pok%C3%A9mon-386-E8503A)
 ![Languages](https://img.shields.io/badge/languages-6-FFCB05)
 
@@ -14,7 +14,7 @@ Pokémon of Generations 1–3 are included, in six languages.
 
 This project grew from [socquique/TamaPoke](https://github.com/socquique/TamaPoke)
 and [ShadowEnemyx/TamaPoke](https://github.com/ShadowEnemyx/TamaPoke); this
-repository is johanvanhelden's fork with its own firmware version (`1.1.0`, based
+repository is johanvanhelden's fork with its own firmware version (`1.2.0`, based
 on upstream firmware `1.36.2`), installer and desktop emulator. See
 [Credits and license](#credits-and-license).
 
@@ -28,7 +28,7 @@ on upstream firmware `1.36.2`), installer and desktop emulator. See
 ### [Open the TamaPoke web installer](https://johanvanhelden.github.io/TamaPoke/)
 
 GitHub Actions publishes the installer from every push to `johan` (native tests,
-then the public Gen‑3 release build). It serves firmware `1.1.0` with all 386
+then the public Gen‑3 release build). It serves firmware `1.2.0` with all 386
 Pokémon from Generations 1–3. Builds are tagged `<version>-johan-<shortsha>` and
 the commit is shown on the page. Use desktop **Chrome or Edge**:
 
@@ -118,7 +118,10 @@ Details and compatibility notes per change are in [CHANGELOG.md](CHANGELOG.md).
   (coast, volcano, forest) and trips of 15 / 30 / 60 minutes (the chosen duration has a bright outline and a check mark). The pet is visibly away
   (the destination's scenery, exploring, emotes), comes back with a chest, and the finds fill a
   small persistent item bag. Hoenn seals and optional walking goals (250 / 500 / 1,000 steps)
-  earn one extra item. Further Adventure phases are only planned (see [ROADMAP.md](ROADMAP.md)).
+  earn one extra item. While the pet is away a short story unfolds (a postcard of the last lines on the
+  TRIP page, the whole story when you claim, and small reactions on the main screen), and a lucky find
+  can add one extra supply (the destination page shows its odds as stars). Further Adventure phases are
+  only planned (see [ROADMAP.md](ROADMAP.md)).
 - **Four new minigames:** Lanes, Fishing, Tilt balance and Rhythm tap, plus a paginated minigame picker.
 - **In-game guide:** 19 short pages in all six languages (Settings > About > Help).
 - **Livelier presentation:** synthetic species chirps shaped by type, body size and evolution stage,
@@ -157,7 +160,7 @@ the cadence filter confirms real rhythmic steps. Single bumps are rejected.
 - Tap the Pokeball button (second in the bottom row: food, Pokeball, bath, sleep): the Battle panel with WILD BATTLE and TRAIN STRENGTH. The Battle card (swipe up) keeps the stats and streaks.
 - Tap the ADVENTURE badge (top left): the Adventure hub. Swipe sideways or use the arrows
   for the pages: one per destination (pick a trip length, then GO), TRIP (path, time left,
-  walk bonus, CLAIM the chest), BAG (use the supplies) and JOURNAL (steps, daily step
+  walk bonus, the postcard of the story so far, CLAIM the chest), BAG (use the supplies) and JOURNAL (steps, daily step
   goals, trail rank, seals). The X button or a swipe up closes it.
 - Swipe down: settings with a page each for time, volume (master slider plus a second page with sliders per sound group), brightness (including
   the PWR SAVE ON/OFF power saving button, explained on the page: longer battery with slower screen updates, not a brightness setting), language and about. Swipe sideways or use the
@@ -188,9 +191,9 @@ the separate `1.75C` is a different board.
 
 ## Developer builds
 
-The public release (firmware `1.1.0`, based on upstream `1.36.2`) includes the Hoenn expedition
+The public release (firmware `1.2.0`, based on upstream `1.36.2`) includes the Hoenn expedition
 sites and the optional 250/500/1,000-step tour goals. The local debug build is
-`1.1.0-local`; see [local test notes](HOENN_WALK_LOCAL.md).
+`1.2.0-local`; see [local test notes](HOENN_WALK_LOCAL.md).
 
 Board profile:
 

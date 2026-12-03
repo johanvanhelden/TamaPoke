@@ -2,10 +2,11 @@
 #include "dex.h"
 #include "audio.h"
 #include "dayphase.h"
+#include "adventure.h"
 
 namespace {
 constexpr uint32_t BACKUP_MAGIC = 0x314B4254UL; // TBK1
-constexpr uint16_t BACKUP_VERSION = 3;  // 1.0.0 layout; older backups are rejected
+constexpr uint16_t BACKUP_VERSION = 4;  // 1.2.0 layout: the Adventure story fields are appended; version 3 still imports
 struct __attribute__((packed)) PetBackup {
   uint32_t magic; uint16_t version, length; uint32_t checksum;
   uint8_t fullness, joy, energy, hygiene, poops, weight, geneAtk, geneDef, geneSpe, trAtk, trDef, trSpe;
@@ -18,7 +19,12 @@ struct __attribute__((packed)) PetBackup {
   uint8_t expeditionMinutes;
   uint16_t expeditionSteps;
   uint8_t expeditionBonusItem;
+  uint32_t expeditionSeed;  // version 4 and up
+  uint8_t expeditionLuckyItem, expeditionFit;
+  uint16_t expeditionMon;
 };
+constexpr uint16_t BACKUP_VERSION_V3 = 3;
+constexpr size_t BACKUP_V3_BYTES = offsetof(PetBackup, expeditionSeed);
 static_assert(sizeof(PetBackup) <= Pet::BACKUP_MAX_BYTES, "backup buffer too small");
 uint32_t backupChecksum(const uint8_t *data, size_t length) { uint32_t v=2166136261UL; for(size_t i=0;i<length;i++) v=(v^data[i])*16777619UL; return v; }
 }
@@ -271,17 +277,22 @@ size_t Pet::exportBackup(uint8_t *out, size_t capacity) const {
   b.streak=streak;b.bestStreak=bestStreak;b.medals=medals;b.totalMedals=totalMedals;b.lastMilestone=lastMilestone;b.gameHi=gameHi;b.strHi=strHi;b.catchHi=catchHi;b.memoHi=memoHi;b.cleanHi=cleanHi;b.typeHi=typeHi;b.battleWins=battleWins;b.battleLosses=battleLosses;b.battleStreak=battleStreak;b.bestBattleStreak=bestBattleStreak;b.dexRewardMask=dexRewardMask;
   memcpy(b.dailyGoalType,dailyGoalType,sizeof(b.dailyGoalType));memcpy(b.dailyGoalProgress,dailyGoalProgress,sizeof(b.dailyGoalProgress));memcpy(b.itemCounts,itemCounts,sizeof(b.itemCounts));memcpy(b.dexReg,dexReg,sizeof(b.dexReg));memcpy(b.dexShinyReg,dexShinyReg,sizeof(b.dexShinyReg));memcpy(b.dexCaught,dexCaught,sizeof(b.dexCaught));memcpy(b.nick,nick,sizeof(b.nick));
   b.expeditionMinutes=expeditionMinutes; b.expeditionSteps=expeditionSteps; b.expeditionBonusItem=expeditionBonusItem;
+  b.expeditionSeed=expeditionSeed; b.expeditionLuckyItem=expeditionLuckyItem; b.expeditionFit=expeditionFit; b.expeditionMon=expeditionMon;
   b.checksum=0;b.checksum=backupChecksum(reinterpret_cast<const uint8_t*>(&b),sizeof(b));memcpy(out,&b,sizeof(b));return sizeof(b);
 }
 
 bool Pet::importBackup(const uint8_t *data, size_t length) {
-  if (!data || length != sizeof(PetBackup)) return false;
-  PetBackup b = {}; memcpy(&b, data, sizeof(b));
+  if (!data || (length != sizeof(PetBackup) && length != BACKUP_V3_BYTES)) return false;
+  PetBackup b = {}; memcpy(&b, data, length);
   uint32_t sum = b.checksum; b.checksum = 0;
-  if (b.magic!=BACKUP_MAGIC || b.version!=BACKUP_VERSION || b.length!=sizeof(b) || sum!=backupChecksum(reinterpret_cast<const uint8_t*>(&b),sizeof(b))) return false;
+  const bool v3 = length == BACKUP_V3_BYTES;  // old layout: the story fields keep their defaults
+  if (b.magic!=BACKUP_MAGIC || b.version!=(v3 ? BACKUP_VERSION_V3 : BACKUP_VERSION) || b.length!=length || sum!=backupChecksum(reinterpret_cast<const uint8_t*>(&b),length)) return false;
+  if (v3) b.expeditionLuckyItem = EXP_ITEM_NONE;
+  if (b.expeditionLuckyItem != EXP_ITEM_NONE && b.expeditionLuckyItem >= EXP_ITEM_COUNT) return false;
   if (b.expeditionMinutes && (!expeditionStepGoal(b.expeditionMinutes) || b.expeditionBonusItem >= EXP_ITEM_COUNT || b.expeditionSteps > expeditionStepGoal(b.expeditionMinutes))) return false;
   if (b.speciesId < -1 || b.speciesId > DEX_COUNT || b.eggTarget < 1 || b.eggTarget > DEX_COUNT || (b.expeditionRewardItem != EXP_ITEM_NONE && b.expeditionRewardItem >= EXP_ITEM_COUNT) || (b.expeditionSite != EXP_SITE_NONE && b.expeditionSite >= EXPEDITION_SITE_COUNT)) return false;
   expeditionMinutes=b.expeditionMinutes; expeditionSteps=b.expeditionSteps; expeditionBonusItem=b.expeditionBonusItem;
+  expeditionSeed=b.expeditionSeed; expeditionLuckyItem=b.expeditionLuckyItem; expeditionFit=b.expeditionFit; expeditionMon=b.expeditionMon;
   prefs.putBool("init", true);
   fullness=b.fullness;joy=b.joy;energy=b.energy;hygiene=b.hygiene;poops=b.poops;weight=b.weight;geneAtk=b.geneAtk;geneDef=b.geneDef;geneSpe=b.geneSpe;trAtk=b.trAtk;trDef=b.trDef;trSpe=b.trSpe;berryKnown=b.berryKnown;shiny=b.shiny;eggShiny=b.eggShiny;starterPick=b.starterPick;eggTaps=b.eggTaps;careMistakes=b.careMistakes;lastEnd=b.lastEnd;bond=b.bond;collectionFrame=b.collectionFrame;dailyGoalDone=b.dailyGoalDone;expeditionRewardItem=b.expeditionRewardItem;expeditionSite=b.expeditionSite;hoennSealMask=b.hoennSealMask & 7;stepDailyRewardMask=b.stepDailyRewardMask;stepMilestoneMask=b.stepMilestoneMask;pendingStepRewardMask=b.pendingStepRewardMask;shakeCountToday=b.shakeCountToday;walkJoyToday=b.walkJoyToday;walkJoyHour=b.walkJoyHour;walkBondToday=b.walkBondToday;evoDeclinedLv=b.evoDeclinedLv;
   speciesId=b.speciesId;eggTarget=b.eggTarget;ageMinutes=b.ageMinutes;lastSeenEpoch=b.lastSeenEpoch;lastCareDay=b.lastCareDay;lastPetInteractMinute=b.lastPetInteractMinute;dailyGoalDay=b.dailyGoalDay;expeditionEndEpoch=b.expeditionEndEpoch;stepDay=b.stepDay;stepsToday=b.stepsToday;stepsTotal=b.stepsTotal;lastMorningDay=b.lastMorningDay;shakeDay=b.shakeDay;walkDay=b.walkDay;walkHour=b.walkHour;evoDeclinedAge=b.evoDeclinedAge;streak=b.streak;bestStreak=b.bestStreak;medals=b.medals;totalMedals=b.totalMedals;lastMilestone=b.lastMilestone;gameHi=b.gameHi;strHi=b.strHi;catchHi=b.catchHi;memoHi=b.memoHi;cleanHi=b.cleanHi;typeHi=b.typeHi;battleWins=b.battleWins;battleLosses=b.battleLosses;battleStreak=b.battleStreak;bestBattleStreak=b.bestBattleStreak;dexRewardMask=b.dexRewardMask;
@@ -1455,12 +1466,26 @@ bool Pet::hasHoennSeal(ExpeditionSite site) const {
   return site < EXPEDITION_SITE_COUNT && (hoennSealMask & (1 << site));
 }
 
+uint8_t Pet::expeditionMoodTier() const {
+  uint16_t avg = ((uint16_t)fullness + joy + energy + hygiene) / 4;
+  if (avg >= 80 && bond >= 50) return 2;
+  if (avg >= 60 && bond >= 20) return 1;
+  return 0;
+}
+
+static const ExpeditionItem *siteItemTable(ExpeditionSite site) {
+  static const ExpeditionItem coast[4] = { EXP_ITEM_ENERGY, EXP_ITEM_ENERGY, EXP_ITEM_CARE, EXP_ITEM_SNACK };
+  static const ExpeditionItem volcano[4] = { EXP_ITEM_TRAIN, EXP_ITEM_CARE, EXP_ITEM_SNACK, EXP_ITEM_ENERGY };
+  static const ExpeditionItem forest[4] = { EXP_ITEM_CARE, EXP_ITEM_CARE, EXP_ITEM_SNACK, EXP_ITEM_ENERGY };
+  return site == EXP_SITE_COAST ? coast : site == EXP_SITE_VOLCANO ? volcano : forest;
+}
+
 uint8_t Pet::expeditionTrainingChance(uint8_t minutes) const {
   uint8_t base = minutes == 15 ? 8 : minutes == 30 ? 15 : minutes == 60 ? 25 : 0;
   if (!base) return 0;
-  uint16_t avg = ((uint16_t)fullness + joy + energy + hygiene) / 4;
-  if (avg >= 80 && bond >= 50) return minutes == 15 ? 18 : minutes == 30 ? 30 : 45;
-  if (avg >= 60 && bond >= 20) return minutes == 15 ? 13 : minutes == 30 ? 22 : 35;
+  uint8_t tier = expeditionMoodTier();
+  if (tier == 2) return minutes == 15 ? 18 : minutes == 30 ? 30 : 45;
+  if (tier == 1) return minutes == 15 ? 13 : minutes == 30 ? 22 : 35;
   return base;
 }
 
@@ -1469,13 +1494,25 @@ ExpeditionItem Pet::expeditionRewardFor(ExpeditionSite site, uint8_t minutes, ui
   uint8_t trainingChance = expeditionTrainingChance(minutes);
   if (site == EXP_SITE_VOLCANO) trainingChance = min((uint8_t)85, (uint8_t)(trainingChance + 30));
   if (canReceiveExpeditionItem(EXP_ITEM_TRAIN) && luckRoll < trainingChance) return EXP_ITEM_TRAIN;
-  const ExpeditionItem coast[] = { EXP_ITEM_ENERGY, EXP_ITEM_ENERGY, EXP_ITEM_CARE, EXP_ITEM_SNACK };
-  const ExpeditionItem volcano[] = { EXP_ITEM_TRAIN, EXP_ITEM_CARE, EXP_ITEM_SNACK, EXP_ITEM_ENERGY };
-  const ExpeditionItem forest[] = { EXP_ITEM_CARE, EXP_ITEM_CARE, EXP_ITEM_SNACK, EXP_ITEM_ENERGY };
-  const ExpeditionItem *choices = site == EXP_SITE_COAST ? coast : site == EXP_SITE_VOLCANO ? volcano : forest;
+  const ExpeditionItem *choices = siteItemTable(site);
   for (uint8_t i = 0; i < 4; i++) {
     ExpeditionItem candidate = choices[(itemRoll + i) % 4];
     if (canReceiveExpeditionItem(candidate)) return candidate;
+  }
+  return EXP_ITEM_NONE;
+}
+
+// The lucky find comes from the site's own table (a different kind than the main find when there is one),
+// under the usual rules: a kind at the cap (the main find counts) or a maxed training stat is skipped.
+ExpeditionItem Pet::expeditionLuckyFor(ExpeditionSite site, ExpeditionItem reward, uint8_t itemRoll) const {
+  if (site >= EXPEDITION_SITE_COUNT) return EXP_ITEM_NONE;
+  const ExpeditionItem *choices = siteItemTable(site);
+  for (uint8_t pass = 0; pass < 2; pass++) {
+    for (uint8_t i = 0; i < 4; i++) {
+      ExpeditionItem c = choices[(itemRoll + i) % 4];
+      if (pass == 0 && c == reward) continue;
+      if (canReceiveExpeditionItem(c) && itemCounts[c] + (c == reward ? 1 : 0) < EXP_ITEM_MAX) return c;
+    }
   }
   return EXP_ITEM_NONE;
 }
@@ -1489,12 +1526,19 @@ bool Pet::expeditionWalkBonusEarned() const {
   return goal && expeditionSteps >= goal;
 }
 
-bool Pet::startExpedition(uint8_t minutes, uint32_t nowEpoch, uint8_t luckRoll, uint8_t itemRoll, ExpeditionSite site, uint8_t bonusRoll) {
+bool Pet::startExpedition(uint8_t minutes, uint32_t nowEpoch, uint8_t luckRoll, uint8_t itemRoll, ExpeditionSite site, uint8_t bonusRoll,
+                          uint32_t tripSeed, uint8_t luckyRoll, uint8_t luckyItemRoll) {
   if (!canStartExpedition(minutes, nowEpoch) || site >= EXPEDITION_SITE_COUNT) return false;
 
   uint8_t cost = expeditionEnergyCost(minutes);
   ExpeditionItem reward = expeditionRewardFor(site, minutes, luckRoll, itemRoll);
   if (reward == EXP_ITEM_NONE) return false;
+
+  // the luck is judged on the state at GO; the trip keeps what it needs, so evolving mid-trip changes nothing
+  AdvLuck luck = adventureLuckForPet(*this, site, minutes, nowEpoch);
+  uint8_t lucky = luckyRoll < luck.percent ? expeditionLuckyFor(site, reward, luckyItemRoll) : EXP_ITEM_NONE;
+  uint8_t fit = adventureFitPack(luck, (uint8_t)personality());
+  uint16_t mon = speciesId > 0 ? (uint16_t)speciesId : 0;
 
   energy -= cost;
   expeditionEndEpoch = nowEpoch + (uint32_t)minutes * 60UL;
@@ -1502,6 +1546,10 @@ bool Pet::startExpedition(uint8_t minutes, uint32_t nowEpoch, uint8_t luckRoll, 
   expeditionSite = site;
   expeditionMinutes = minutes;
   expeditionSteps = 0;
+  expeditionSeed = tripSeed;
+  expeditionLuckyItem = lucky;
+  expeditionFit = fit;
+  expeditionMon = mon;
   uint8_t chance = minutes == 15 ? 10 : minutes == 30 ? 15 : 20;
   expeditionBonusItem = site == EXP_SITE_VOLCANO || bonusRoll < chance ? EXP_ITEM_TRAIN :
                         site == EXP_SITE_COAST ? EXP_ITEM_ENERGY : EXP_ITEM_CARE;
@@ -1518,13 +1566,22 @@ ExpeditionItem Pet::claimExpedition(uint32_t nowEpoch) {
       !canReceiveExpeditionItem((ExpeditionItem)expeditionRewardItem)) return EXP_ITEM_NONE;
   ExpeditionItem reward = (ExpeditionItem)expeditionRewardItem;
   itemCounts[reward]++;
+  lastClaimLucky = lastClaimBonus = EXP_GAIN_NONE;
+  if (expeditionLuckyItem < EXP_ITEM_COUNT) {
+    if (canReceiveExpeditionItem((ExpeditionItem)expeditionLuckyItem)) { itemCounts[expeditionLuckyItem]++; lastClaimLucky = EXP_GAIN_ITEM; }
+    else { energy = clamp100((int)energy + 10); lastClaimLucky = EXP_GAIN_ENERGY; }
+  }
   if (expeditionWalkBonusEarned()) {
-    if (canReceiveExpeditionItem((ExpeditionItem)expeditionBonusItem)) itemCounts[expeditionBonusItem]++;
-    else energy = clamp100((int)energy + 10);
+    if (canReceiveExpeditionItem((ExpeditionItem)expeditionBonusItem)) { itemCounts[expeditionBonusItem]++; lastClaimBonus = EXP_GAIN_ITEM; }
+    else { energy = clamp100((int)energy + 10); lastClaimBonus = EXP_GAIN_ENERGY; }
   }
   expeditionMinutes = 0;
   expeditionSteps = 0;
   expeditionBonusItem = EXP_ITEM_NONE;
+  expeditionSeed = 0;
+  expeditionLuckyItem = EXP_ITEM_NONE;
+  expeditionFit = 0;
+  expeditionMon = 0;
   if (expeditionSite < EXPEDITION_SITE_COUNT) hoennSealMask |= (uint8_t)(1 << expeditionSite);
   expeditionEndEpoch = 0;
   expeditionRewardItem = EXP_ITEM_NONE;
@@ -1687,6 +1744,10 @@ void Pet::save() {
   prefs.putUChar("exmins", expeditionMinutes);
   prefs.putUShort("exsteps", expeditionSteps);
   prefs.putUChar("exbonus", expeditionBonusItem);
+  prefs.putUInt("exseed", expeditionSeed);
+  prefs.putUChar("exlucky", expeditionLuckyItem);
+  prefs.putUChar("exfit", expeditionFit);
+  prefs.putUShort("exmon", expeditionMon);
   prefs.putUInt("stday", stepDay);
   prefs.putUInt("stoday", stepsToday);
   prefs.putUInt("stotal", stepsTotal);
@@ -1782,6 +1843,11 @@ void Pet::load() {
   expeditionMinutes = prefs.getUChar("exmins", 0);
   expeditionSteps = prefs.getUShort("exsteps", 0);
   expeditionBonusItem = prefs.getUChar("exbonus", EXP_ITEM_NONE);
+  expeditionSeed = prefs.getUInt("exseed", 0);
+  expeditionLuckyItem = prefs.getUChar("exlucky", EXP_ITEM_NONE);
+  expeditionFit = prefs.getUChar("exfit", 0);
+  expeditionMon = prefs.getUShort("exmon", 0);
+  if (expeditionLuckyItem >= EXP_ITEM_COUNT) expeditionLuckyItem = EXP_ITEM_NONE;
   if (!expeditionStepGoal(expeditionMinutes) || expeditionBonusItem >= EXP_ITEM_COUNT) {
     expeditionMinutes=0; expeditionSteps=0; expeditionBonusItem=EXP_ITEM_NONE;
   } else if (expeditionSteps > expeditionStepGoal(expeditionMinutes)) expeditionSteps=expeditionStepGoal(expeditionMinutes);
@@ -1805,6 +1871,10 @@ void Pet::load() {
     expeditionEndEpoch = 0;
     expeditionRewardItem = EXP_ITEM_NONE;
     expeditionSite = EXP_SITE_NONE;
+    expeditionSeed = 0;
+    expeditionLuckyItem = EXP_ITEM_NONE;
+    expeditionFit = 0;
+    expeditionMon = 0;
   }
   prefs.getString("nick", nick, sizeof(nick));
   ceremony = CER_NONE;

@@ -1335,8 +1335,9 @@ static void testExpeditionWalkingBonus() {
   };
   withVersion(2); EXPECT_TRUE(!old.importBackup(bytes,n));  // the previous (0.x) layout
   withVersion(1); EXPECT_TRUE(!old.importBackup(bytes,n));
-  withVersion(4); EXPECT_TRUE(!old.importBackup(bytes,n));
-  withVersion(3); EXPECT_TRUE(old.importBackup(bytes,n));    // the current version round-trips
+  withVersion(5); EXPECT_TRUE(!old.importBackup(bytes,n));
+  withVersion(3); EXPECT_TRUE(!old.importBackup(bytes,n));   // a version-3 header on the new length is no valid backup
+  withVersion(4); EXPECT_TRUE(old.importBackup(bytes,n));    // the current version round-trips
   n=p.exportBackup(bytes,sizeof(bytes)); EXPECT_TRUE(!old.importBackup(bytes,n-4));  // wrong length
   Pet blocked=hatchedPet(252); blocked.energy=100;
   EXPECT_TRUE(blocked.startExpedition(15,1000,99,3,EXP_SITE_COAST,99));

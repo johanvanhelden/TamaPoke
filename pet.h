@@ -64,6 +64,8 @@ enum ExpeditionSite : uint8_t {
 };
 #define EXP_ITEM_COUNT 4
 #define EXP_ITEM_MAX 3
+// What a claimed extra (the lucky find, the walk bonus) turned into.
+enum : uint8_t { EXP_GAIN_NONE = 0, EXP_GAIN_ITEM, EXP_GAIN_ENERGY };
 
 // Belohnungen der taeglichen Schritt-Meilensteine. Die Werte werden nur
 // kurzzeitig fuer die Anzeige gespeichert; der eigentliche Fortschritt liegt
@@ -165,6 +167,14 @@ public:
   uint8_t expeditionMinutes = 0;
   uint16_t expeditionSteps = 0;
   uint8_t expeditionBonusItem = EXP_ITEM_NONE;
+  // Adventure story (NVS "exseed", "exlucky", "exfit", "exmon"): all four stay at their defaults for a trip
+  // that started before they existed, which then shows no story and no lucky find.
+  uint32_t expeditionSeed = 0;                       // 0 = no story
+  uint8_t expeditionLuckyItem = EXP_ITEM_NONE;       // extra supply rolled at GO
+  uint8_t expeditionFit = 0;                         // luck stars, fit, favoured time, personality (adventure.h)
+  uint16_t expeditionMon = 0;                        // the pet's dex number at GO
+  uint8_t lastClaimLucky = EXP_GAIN_NONE, lastClaimBonus = EXP_GAIN_NONE;  // RAM: result of the last claimExpedition
+  uint8_t expeditionMoodTier() const;                // 0 none, 1 good, 2 great (same tiers as the training chance)
   static uint16_t expeditionStepGoal(uint8_t minutes);
   bool expeditionWalkBonusEarned() const;
   // Schrittfortschritt des Spielers: heute wird am RTC-Tag zurueckgesetzt,
@@ -228,8 +238,11 @@ public:
   bool expeditionInventoryFull() const;
   bool canStartExpedition(uint8_t minutes, uint32_t nowEpoch) const;
   uint8_t expeditionTrainingChance(uint8_t minutes) const;
+  ExpeditionItem expeditionLuckyFor(ExpeditionSite site, ExpeditionItem reward, uint8_t itemRoll) const;
+  // tripSeed 0 = no story; luckyRoll < the luck percent of the trip rolls the lucky find (99 never does).
   bool startExpedition(uint8_t minutes, uint32_t nowEpoch, uint8_t luckRoll, uint8_t itemRoll = 0,
-                       ExpeditionSite site = EXP_SITE_COAST, uint8_t bonusRoll = 99);
+                       ExpeditionSite site = EXP_SITE_COAST, uint8_t bonusRoll = 99,
+                       uint32_t tripSeed = 0, uint8_t luckyRoll = 99, uint8_t luckyItemRoll = 0);
   ExpeditionItem claimExpedition(uint32_t nowEpoch);
   bool expeditionClaimBlocked() const;  // the find cannot go into the bag (cap reached or no training stat left)
   bool useExpeditionItem(ExpeditionItem item, int8_t trainingStat = -1);
