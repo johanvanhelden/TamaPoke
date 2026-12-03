@@ -425,14 +425,16 @@ static uint8_t storyKindCount(const AdvStory &st, uint8_t kind) {
 // Invariants of one generated story; true when all hold.
 static bool storyIsSound(const AdvStory &st, const AdvContext &c, uint32_t seed) {
   uint8_t mins = c.minutes;
-  uint8_t expectMin = mins == 15 ? 2 : mins == 30 ? 3 : 4, expectMax = mins == 15 ? 2 : mins == 30 ? 3 : 5;
-  if (st.count < expectMin || st.count > expectMax) return false;
-  if (st.ev[0].kind != ADV_EV_START) return false;
+  if (st.count != (mins == 15 ? 3 : mins == 30 ? 4 : 5)) return false;
+  if (st.ev[0].kind != ADV_EV_START || st.ev[0].sec != 0) return false;
+  if (st.ev[1].sec < 60 || st.ev[1].sec > 120) return false;             // the first moment comes a minute or two in
   for (uint8_t i = 0; i < st.count; i++) {
     if (i && st.ev[i].sec <= st.ev[i - 1].sec) return false;           // strictly increasing
     if (st.ev[i].sec >= mins * 60 - 59) return false;                    // the last one is a minute before the end
     for (uint8_t j = 0; j < i; j++)
-      if (st.ev[i].text == st.ev[j].text && st.ev[i].slot == st.ev[j].slot) return false;  // no repeated line
+      if ((st.ev[i].text == st.ev[j].text && st.ev[i].slot == st.ev[j].slot) ||
+          (st.ev[i].opener && st.ev[i].opener == st.ev[j].opener) || (st.ev[i].tail && st.ev[i].tail == st.ev[j].tail))
+        return false;  // no repeated line, opener or tail
     if (st.ev[i].text >= STR_COUNT) return false;
   }
   if ((storyKindCount(st, ADV_EV_LUCKY) == 1) != (c.luckyItem < EXP_ITEM_COUNT)) return false;
@@ -483,7 +485,7 @@ static void testSameSeedTellsTheSameStory() {
   adventureStory(424243, c, &other);
   EXPECT_TRUE(memcmp(&a, &b, sizeof(a)) == 0);
   EXPECT_TRUE(memcmp(&a, &other, sizeof(a)) != 0);
-  char t1[96], t2[96];
+  char t1[160], t2[160];
   adventureEventText(a.ev[1], t1, sizeof(t1));
   adventureEventText(b.ev[1], t2, sizeof(t2));
   EXPECT_TRUE(strcmp(t1, t2) == 0 && t1[0] != 0);
@@ -521,8 +523,8 @@ static bool rareMomentsAreFlavour() {
       for (uint8_t i = 0; i < st.count; i++) {
         if (st.ev[i].kind != ADV_EV_RARE) continue;
         bool legend = DEX_TBL[st.ev[i].slot].rarity == R_LEGENDARIO;
-        bool shiny = st.ev[i].text == S_ADV_RARE_SHINY;
-        if (st.ev[i].slotKind != ADV_SLOT_MON || (!legend && !shiny) || (legend && st.ev[i].text != S_ADV_RARE_LEG)) return false;
+        bool shiny = st.ev[i].text == ADV_G_RARE_SHINY;
+        if (st.ev[i].slotKind != ADV_SLOT_MON || (!legend && !shiny) || (legend && st.ev[i].text != ADV_G_RARE_LEG)) return false;
       }
     }
   }
@@ -541,7 +543,7 @@ static void testEveryArcAndSightingAppears() {
       AdvStory st;
       adventureStory(seed * 2654435761UL, c, &st);
       for (uint8_t i = 0; i < st.count; i++) {
-        if (st.ev[i].kind == ADV_EV_ARC_SETUP) arc[(st.ev[i].text - S_ADV_ARC0) / 2 % ADV_ARCS_PER_SITE] = true;
+        if (st.ev[i].kind == ADV_EV_ARC_SETUP) arc[(st.ev[i].text - ADV_G_ARC) / 2 % ADV_ARCS_PER_SITE] = true;
         if (st.ev[i].kind == ADV_EV_SIGHT) residents |= 1;
       }
     }
@@ -594,40 +596,41 @@ static bool templateHasSlots(StrId id, int slots) {
 // Every sentence with its longest noun fits the TRIP postcard plate in two lines: at size 2 in English, at size 1
 // (the fallback of the drawing code) in the other languages.
 static uint8_t gFitSize = 2;
+static bool textFits(const char *text) {
+  char lines[4][ADV_LINE_MAX];
+  return adventureWrap(text, advPostcardCols(ADV_POSTCARD_TRIP_TEXT_W, gFitSize), 4, lines) <= ADV_POSTCARD_LINES;
+}
 static bool sentenceFits(StrId tmpl, const char *slot) {
-  char sentence[160], lines[4][ADV_LINE_MAX];
+  char sentence[160];
   snprintf(sentence, sizeof(sentence), T(tmpl), slot);
-  return adventureWrap(sentence, advPostcardCols(ADV_POSTCARD_TRIP_TEXT_W, gFitSize), 4, lines) <= ADV_POSTCARD_LINES;
+  if (!textFits(sentence)) std::cerr << "too long (lang " << (int)gLang << "): " << sentence << "\n";
+  return textFits(sentence);
+}
+
+static bool groupFits(int first, int count, int slots, const char *slotText) {
+  bool ok = true;
+  for (int id = first; id < first + count; id++) ok = ok && templateHasSlots((StrId)id, slots) && sentenceFits((StrId)id, slotText);
+  return ok;
 }
 
 static bool allSentencesFit(Lang lang) {
   gLang = lang;
   gFitSize = lang == LANG_EN ? 2 : 1;
-  bool ok = true;
-  // slotless: start, weather, time of day, scenery, mishaps, personality, arcs
-  const StrId slotless[][2] = { { S_ADV_START0, (StrId)(S_ADV_START0 + 3) }, { S_ADV_WEATHER0, (StrId)(S_ADV_WEATHER0 + 4) },
-    { S_ADV_PHASE0, (StrId)(S_ADV_PHASE0 + 4) }, { S_ADV_SCENE0, (StrId)(S_ADV_SCENE0 + 6) }, { S_ADV_MISH0, (StrId)(S_ADV_MISH0 + 3) },
-    { S_ADV_PERS0, (StrId)(S_ADV_PERS0 + 10) }, { S_ADV_ARC0, (StrId)(S_ADV_ARC0 + 18) } };
-  for (const auto &r : slotless)
-    for (int id = r[0]; id < r[1]; id++) ok = ok && templateHasSlots((StrId)id, 0) && sentenceFits((StrId)id, "");
-  for (int id = S_ADV_AT0; id < S_ADV_AT0 + 3; id++)
-    for (int spot = S_ADV_SPOT0; spot < S_ADV_SPOT0 + 9; spot++)
-      ok = ok && templateHasSlots((StrId)id, 1) && sentenceFits((StrId)id, T((StrId)spot));
-  for (int id = S_ADV_FIND0; id < S_ADV_FIND0 + 2; id++)
-    for (int thing = S_ADV_THING0; thing < S_ADV_THING0 + 9; thing++)
-      ok = ok && templateHasSlots((StrId)id, 1) && sentenceFits((StrId)id, T((StrId)thing));
-  const StrId monTemplates[] = { S_ADV_SEE0, (StrId)(S_ADV_SEE0 + 1), S_ADV_RARE_LEG, S_ADV_RARE_SHINY };
-  for (StrId id : monTemplates)
-    for (int16_t dex = 1; dex <= DEX_COUNT; dex++) ok = ok && templateHasSlots(id, 1) && sentenceFits(id, dexName(dex));
-  for (int item = 0; item < EXP_ITEM_COUNT; item++)
-    ok = ok && templateHasSlots(S_ADV_LUCKY_FMT, 1) && sentenceFits(S_ADV_LUCKY_FMT, T((StrId)(S_ITEM_SNACK + item)));
+  bool ok = groupFits(ADV_G_START, 9, 0, "") && groupFits(ADV_G_SCENE, 12, 0, "") && groupFits(ADV_G_WEATHER, 8, 0, "") &&
+            groupFits(ADV_G_MISH, 9, 0, "") && groupFits(ADV_G_PERS, 15, 0, "") && groupFits(ADV_G_ARC, 18, 0, "") &&
+            groupFits(ADV_G_OPEN_WX, 16, 0, "") && groupFits(ADV_G_OPEN_PERS, 10, 0, "") && groupFits(ADV_G_TAIL, 15, 0, "");
+  for (int spot = ADV_G_SPOT; spot < ADV_G_SPOT + 18; spot++) ok = ok && groupFits(ADV_G_AT, 4, 1, T((StrId)spot));
+  for (int thing = ADV_G_THING; thing < ADV_G_THING + 18; thing++) ok = ok && groupFits(ADV_G_FIND, 3, 1, T((StrId)thing));
+  for (int item = 0; item < EXP_ITEM_COUNT; item++) ok = ok && groupFits(ADV_G_LUCKY, 2, 1, T((StrId)(S_ITEM_SNACK + item)));
+  for (int16_t dex = 1; dex <= DEX_COUNT; dex++)
+    ok = ok && groupFits(ADV_G_SEE, 4, 1, dexName(dex)) && groupFits(ADV_G_RARE_LEG, 2, 1, dexName(dex));
   return ok;
 }
 
 static bool allStoryStringsAreAscii() {
   for (int l = 0; l < LANG_COUNT; l++) {
     gLang = (Lang)l;
-    for (int id = S_ADV_POSTCARD; id <= S_ADV_LUCK_FITSHORT; id++) {
+    for (int id = S_ADV_POSTCARD; id < STR_COUNT; id++) {
       const char *t = T((StrId)id);
       if (!t[0]) return false;
       for (; *t; t++)
@@ -642,7 +645,68 @@ static void testStoryTextFitsThePlateInEveryLanguage() {
   for (int l = 0; l < LANG_COUNT; l++) EXPECT_TRUE(allSentencesFit((Lang)l));
   gLang = LANG_EN;
   EXPECT_TRUE(allStoryStringsAreAscii());
-  EXPECT_EQ(STR_COUNT, S_ADV_LUCK_FITSHORT + 1);  // the story strings are the last ones
+  EXPECT_EQ(ADV_FIT_COLS, advPostcardCols(ADV_POSTCARD_TRIP_TEXT_W, 2));  // the generator judges fit at the plate width
+  for (int16_t dex = 1; dex <= DEX_COUNT; dex++) EXPECT_TRUE(strlen(dexName(dex)) <= strlen(ADV_FIT_MON));
+}
+
+// The story picks openers and tails with the English fit check; the finished lines then fit in every language
+// (English at size 2, the others at size 1) for every site and length.
+static bool everyGeneratedLineFits(Lang lang, uint32_t seeds, uint32_t *withOpener, uint32_t *withTail, uint32_t *lines) {
+  gLang = lang;
+  gFitSize = lang == LANG_EN ? 2 : 1;
+  for (uint8_t site = 0; site < EXPEDITION_SITE_COUNT; site++)
+    for (uint8_t mi = 0; mi < 3; mi++)
+      for (uint8_t pers = 0; pers <= PERS_LAZY; pers++) {
+        AdvContext c = storyContext(site, ADV_CHIP_MINUTES[mi], EXP_ITEM_CARE, 278, 10 + pers * 3, pers);
+        for (uint32_t seed = 1; seed <= seeds; seed++) {
+          AdvStory st;
+          adventureStory(seed * 2654435761UL, c, &st);
+          for (uint8_t i = 0; i < st.count; i++) {
+            char text[160];
+            adventureEventText(st.ev[i], text, sizeof(text));
+            if (!textFits(text)) { std::cerr << "no fit: " << text << "\n"; return false; }
+            (*lines)++;
+            if (st.ev[i].opener) (*withOpener)++;
+            if (st.ev[i].tail) {
+              (*withTail)++;
+              const AdvEvent &e = st.ev[i];
+              if (!(e.kind == ADV_EV_SIGHT || e.kind == ADV_EV_MISHAP || (e.kind == ADV_EV_SCENERY && e.slotKind == ADV_SLOT_NOUN))) return false;
+            }
+          }
+        }
+      }
+  return true;
+}
+
+static void testComposedLinesFitInEveryLanguage() {
+  for (int l = 0; l < LANG_COUNT; l++) {
+    uint32_t opener = 0, tail = 0, lines = 0;
+    EXPECT_TRUE(everyGeneratedLineFits((Lang)l, 120, &opener, &tail, &lines));
+    EXPECT_TRUE(opener > lines / 8 && opener < lines / 2);  // roughly a third get an opener
+    EXPECT_TRUE(tail > lines / 20 && tail < lines / 2);     // tails are rarer: only after a find, a sighting or a mishap
+  }
+  gLang = LANG_EN;
+}
+
+// Trips of one kind do not all read alike: 15-minute coast trips tell mostly different stories.
+static void testStoriesVary() {
+  gLang = LANG_EN;
+  AdvContext c = storyContext(EXP_SITE_COAST, 15);
+  const uint32_t trips = 500;
+  char seen[trips][160];
+  uint32_t distinct = 0;
+  for (uint32_t seed = 1; seed <= trips; seed++) {
+    AdvStory st;
+    adventureStory(seed * 2654435761UL, c, &st);
+    char key[160], second[100];
+    adventureEventText(st.ev[1], key, sizeof(key));
+    adventureEventText(st.ev[2], second, sizeof(second));
+    strncat(key, second, sizeof(key) - strlen(key) - 1);
+    bool dup = false;
+    for (uint32_t j = 0; j < distinct && !dup; j++) dup = strcmp(seen[j], key) == 0;
+    if (!dup) strcpy(seen[distinct++], key);
+  }
+  EXPECT_TRUE(distinct > trips * 9 / 10);
 }
 
 static void testWrapBreaksAtWordsAndCutsLongWords() {
@@ -953,6 +1017,8 @@ int main() {
   testFirstSightingIsTheDrawnResident();
   testEventsDueFollowTheClock();
   testStoryTextFitsThePlateInEveryLanguage();
+  testComposedLinesFitInEveryLanguage();
+  testStoriesVary();
   testWrapBreaksAtWordsAndCutsLongWords();
   testLuckOddsRaiseWithFitTimeAndMood();
   testLuckStaysUnderTheCapAndStarsFollow();

@@ -40,7 +40,9 @@ Adventure hub flow. The owner completed a trip and liked the route, chest, final
 pager navigation; they also liked the power-save explanation and button labels.
 
 **Confirmed on the board since** (2026-12-02): a claimed Adventure reward shows up in the bag; memo and
-rhythm notes and the close tap are audible.
+rhythm notes and the close tap are audible. 2026-12-03, on 1.2.0: the Adventure phase 2 flow, including the
+chest opening with the postcard and lucky find (the composed story lines of the last round are not yet
+board-tested).
 
 **Not explicitly reported yet** (treat as unverified): the icon pages of the guide, Lanes, Fishing and Rhythm feel, the Pokedex swipe-close,
 keyboard cancel, graveyard and wild residents on real hardware, heap and PSRAM over a long run
@@ -321,13 +323,17 @@ field) suits the night; start it before bed and open the chest in the morning.
 2. **A story while away (in progress, 1.2.0, saves stay compatible).** Plan agreed with the owner on
    2026-12-03:
    - **Procedural story.** One 32-bit seed per trip (rolled at GO, saved); everything else is derived
-     by pure functions in `adventure.h`, so a restart shows the same story and haul. 2 to 5 events by
-     trip length at seeded moments. Lines are full sentences per language with only noun slots (a spot
+     by pure functions in `adventure.h`, so a restart shows the same story and haul. 3 / 4 / 5 events for
+     15 / 30 / 60 min, the first at GO and the next after 1 to 2 minutes. Each line is composed from whole
+     short sentences: an optional opener (weather x time of day, or a personality interjection), a core
+     sentence and an optional tail (a personality reaction, only after a find, sighting or mishap); the
+     generator only adds them when the English line still fits two size-2 lines. Core sentences have only
+     noun slots (a spot
      of the site, a thing, a wild Pokemon from the `RES_DAY`/`RES_NIGHT` resident lists), pools per
      site and time of day, personality lines, seeded weather that only shows in the text, and a few
      two-step arcs (setup, payoff) on trips of 30 minutes or more. The route on the TRIP page gets
      seeded waypoints with a mark per event.
-   - **TRIP page:** a postcard plate with the last 3 lines while away. When ready it shows CLAIM as
+   - **TRIP page:** a postcard plate with the last 2 lines (size 2) while away. When ready it shows CLAIM as
      today; the whole story is the first screen of the claim reveal ("Postcard from ...").
    - **Main screen moments:** a normal line makes the pet react with an emote that fits the event and
      the badge pulse once; a sighting makes the background resident react; the lucky find floats its

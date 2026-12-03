@@ -9,6 +9,7 @@ enum Lang : uint8_t { LANG_ES = 0, LANG_EN, LANG_FR, LANG_DE, LANG_IT, LANG_PT, 
 extern Lang gLang;  // idioma activo (definido en i18n.cpp)
 
 // IDs de cadena. El orden debe coincidir con la tabla STRINGS de i18n.cpp.
+#define ADV_STORY_STRINGS 163  // groups and layout: adventure.h (ADV_G_*)
 enum StrId : uint16_t {
   // estado del bicho (statusMsg)
   S_EVOLVING, S_EATING, S_LIKES, S_HUNGRY, S_NEEDS_BATH,
@@ -130,20 +131,12 @@ enum StrId : uint16_t {
   S_PSAVE_HINT,
   // Adventure story, luck row and postcard (adventure.h); order is the contract of adventure.h
   S_ADV_POSTCARD, S_ADV_LUCKY, S_ADV_TAP, S_ADV_LUCK_FIT, S_ADV_LUCK_DAY, S_ADV_LUCK_EVE, S_ADV_LUCK_NIGHT,
-  S_ADV_LUCK_NONE, S_ADV_START0, S_ADV_START1, S_ADV_START2, S_ADV_WEATHER0, S_ADV_WEATHER1, S_ADV_WEATHER2,
-  S_ADV_WEATHER3, S_ADV_PHASE0, S_ADV_PHASE1, S_ADV_PHASE2, S_ADV_PHASE3, S_ADV_SCENE0, S_ADV_SCENE1,
-  S_ADV_SCENE2, S_ADV_SCENE3, S_ADV_SCENE4, S_ADV_SCENE5, S_ADV_AT0, S_ADV_AT1, S_ADV_AT2, S_ADV_FIND0,
-  S_ADV_FIND1, S_ADV_SPOT0, S_ADV_SPOT1, S_ADV_SPOT2, S_ADV_SPOT3, S_ADV_SPOT4, S_ADV_SPOT5, S_ADV_SPOT6,
-  S_ADV_SPOT7, S_ADV_SPOT8, S_ADV_THING0, S_ADV_THING1, S_ADV_THING2, S_ADV_THING3, S_ADV_THING4, S_ADV_THING5,
-  S_ADV_THING6, S_ADV_THING7, S_ADV_THING8, S_ADV_SEE0, S_ADV_SEE1, S_ADV_PERS0, S_ADV_PERS1, S_ADV_PERS2,
-  S_ADV_PERS3, S_ADV_PERS4, S_ADV_PERS5, S_ADV_PERS6, S_ADV_PERS7, S_ADV_PERS8, S_ADV_PERS9, S_ADV_MISH0,
-  S_ADV_MISH1, S_ADV_MISH2, S_ADV_ARC0, S_ADV_ARC1, S_ADV_ARC2, S_ADV_ARC3, S_ADV_ARC4, S_ADV_ARC5, S_ADV_ARC6,
-  S_ADV_ARC7, S_ADV_ARC8, S_ADV_ARC9, S_ADV_ARC10, S_ADV_ARC11, S_ADV_ARC12, S_ADV_ARC13, S_ADV_ARC14,
-  S_ADV_ARC15, S_ADV_ARC16, S_ADV_ARC17, S_ADV_RARE_LEG, S_ADV_RARE_SHINY, S_ADV_LUCKY_FMT, S_ADV_LUCK_FITSHORT,
-  STR_COUNT
+  S_ADV_LUCK_NONE, S_ADV_LUCK_FITSHORT, S_ADV_STORY0,  // S_ADV_STORY0 starts the ADV_STORY_STRINGS story strings
+  STR_COUNT = S_ADV_STORY0 + ADV_STORY_STRINGS
 };
 
 const char *T(StrId id);       // texto en el idioma activo
+const char *TL(Lang lang, StrId id);  // texto en un idioma dado (independiente del idioma activo)
 const char *dexName(int16_t dex); // nombre de Pokemon en el idioma activo
 const char *medalName(int i);  // banner de medalla (MED_COUNT)
 const char *medalLabel(int i); // etiqueta corta de medalla

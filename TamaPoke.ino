@@ -6467,7 +6467,7 @@ static void drawAdventureTripPage(uint32_t epoch) {
     char lines[ADV_POSTCARD_SHOWN][ADV_POSTCARD_LINES][ADV_LINE_MAX];
     uint8_t lc[ADV_POSTCARD_SHOWN], sz[ADV_POSTCARD_SHOWN];
     uint8_t first = due > ADV_POSTCARD_SHOWN ? (uint8_t)(due - ADV_POSTCARD_SHOWN) : 0, shown = (uint8_t)(due - first);
-    char sentence[96];
+    char sentence[160];
     int total = 0;
     for (uint8_t i = 0; i < shown; i++) {
       adventureEventText(st.ev[first + i], sentence, sizeof(sentence));
@@ -6621,7 +6621,7 @@ static void drawAdventurePostcard(uint32_t now) {
   gfx->print(T(S_ADV_POSTCARD));
   gfx->fillRect(pc.x + 10, pc.y + 26, pc.w - 20, 2, UI_TRACK);
   // size 2 when every sentence fits two lines and all of them fit under the heading, else size 1
-  char lines[ADV_EVENT_MAX][ADV_POSTCARD_LINES][ADV_LINE_MAX], sentence[96];
+  char lines[ADV_EVENT_MAX][ADV_POSTCARD_LINES][ADV_LINE_MAX], sentence[160];
   uint8_t lc[ADV_EVENT_MAX], size = 2;
   const int room = pc.h - ADV_POSTCARD_REVEAL_HEAD_H - ADV_POSTCARD_REVEAL_FOOT;
   for (;;) {
