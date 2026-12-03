@@ -166,8 +166,6 @@ static void testPagerNavHit() {
 static void testPagedContentClearsThePager() {
   EXPECT_TRUE(BOX_PAGER_Y + BOX_PAGER_H < PAGER_DOT_TOP);
   EXPECT_TRUE(BOX_PAGER_Y > 122 + 4 * 42 + 34);                           // below the last of the 5 Box rows
-  EXPECT_TRUE(STATS_WILD_Y + STATS_BTN_H < STATS_TRAIN_Y);
-  EXPECT_TRUE(STATS_TRAIN_Y + STATS_BTN_H < PAGER_DOT_TOP);
   EXPECT_TRUE(GAL_Y + 4 * GAL_CELL < PAGER_DOT_TOP);
   for (int w = 1; w <= 40; w++)                                            // a thumbnail never leaves its cell
     EXPECT_TRUE(w * galleryThumbScale(w, w) <= GAL_CELL - 4);

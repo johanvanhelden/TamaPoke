@@ -153,6 +153,8 @@ the cadence filter confirms real rhythmic steps. Single bumps are rejected.
   bottom row: previous, X (close) and next buttons with page dots; a button is hidden at the first or last page.
   Swiping sideways changes page too (a swipe right from the first Pokédex page still leaves), and a swipe up or down (or X) leaves.
 - Swipe up: Profile, Personality, Daily, Box, Battle, Medals and Progress cards.
+- Tap the GAMES tab (right edge): the minigame picker. A small orange dot shows while today's play-a-game goal is open.
+- Tap the Pokeball button (second in the bottom row: food, Pokeball, bath, sleep): the Battle panel with WILD BATTLE and TRAIN STRENGTH. The Battle card (swipe up) keeps the stats and streaks.
 - Tap the ADVENTURE badge (top left): the Adventure hub. Swipe sideways or use the arrows
   for the pages: one per destination (pick a trip length, then GO), TRIP (path, time left,
   walk bonus, CLAIM the chest), BAG (use the supplies) and JOURNAL (steps, daily step

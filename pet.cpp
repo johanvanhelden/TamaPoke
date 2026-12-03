@@ -384,6 +384,13 @@ bool Pet::dailyGoalComplete(uint8_t index) const {
   return index < DAILY_GOAL_COUNT && (dailyGoalDone & (1 << index));
 }
 
+bool Pet::dailyGoalOpen(uint8_t goalType) const {
+  if (dailyGoalDay == 0 || dailyGoalDay != today()) return false;
+  for (uint8_t i = 0; i < DAILY_GOAL_COUNT; i++)
+    if (dailyGoalType[i] == goalType && !dailyGoalComplete(i)) return true;
+  return false;
+}
+
 void Pet::ensureDailyGoals() {
   if (isEgg() || ceremony != CER_NONE) return;
   uint32_t d = today();

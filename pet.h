@@ -222,6 +222,7 @@ public:
   void ensureDailyGoals();
   uint8_t dailyGoalTarget(uint8_t goalType) const;
   bool dailyGoalComplete(uint8_t index) const;
+  bool dailyGoalOpen(uint8_t goalType) const;  // today's goal of this type exists and is not done yet
   uint8_t trainStrength(uint16_t hits);  // saco de entrenamiento (entrena FUE)
   BattleReward applyBattleWin(int16_t wildDex, bool closeWin);
   void applyBattleLoss();

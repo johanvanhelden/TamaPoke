@@ -374,6 +374,8 @@ static void testDailyGoalsProgressAndReset() {
   EXPECT_EQ(pet.dailyGoalType[1], DAILY_GOAL_PLAY);
   EXPECT_EQ(pet.dailyGoalType[2], DAILY_GOAL_CATCH);
   EXPECT_TRUE(!pet.dailyGoalComplete(0));
+  EXPECT_TRUE(pet.dailyGoalOpen(DAILY_GOAL_PLAY));    // the Games tab dot
+  EXPECT_TRUE(!pet.dailyGoalOpen(DAILY_GOAL_MEMO));   // not one of today's goals
 
   pet.feedCandy();
   EXPECT_EQ(pet.dailyGoalProgress[0], 1);
@@ -382,6 +384,7 @@ static void testDailyGoalsProgressAndReset() {
   pet.playResult(10);
   EXPECT_EQ(pet.dailyGoalProgress[1], 1);
   EXPECT_TRUE(pet.dailyGoalComplete(1));
+  EXPECT_TRUE(!pet.dailyGoalOpen(DAILY_GOAL_PLAY));   // done: the dot goes away
 
   pet.applyCatchResult(3);
   EXPECT_EQ(pet.dailyGoalProgress[2], 3);

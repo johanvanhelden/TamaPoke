@@ -54,9 +54,11 @@ keyboard cancel, graveyard and wild residents on real hardware, heap and PSRAM o
 - Non-English languages are best effort and have not been layout-reviewed (policy in `AGENTS.md`).
 - Open UI items are listed under "Navigation and UX sweep".
 
-**Suggested order.** (1) Address the two Adventure loose ends above. (1b) A Battle module: wild battle
-and training are buried on the fifth swipe-up card; the owner wants them as reachable as Adventure
-(proposal: a tab on the right edge mirroring the Adventure badge, with a hub page; sketch first).
+**Suggested order.** (1) Address the two Adventure loose ends above. (1b) Rework the main-screen entry
+points: wild battle and training are buried on the fifth swipe-up card. Plan (owner, 2026-12-02): the
+minigames get their own tab on the right edge, mirroring the Adventure badge, and the bottom action
+row's Pokeball button opens Battle (WILD BATTLE and TRAIN) instead of the minigames, so the row holds
+the things you do with the pet. The sun and moon move out of the tab's place. Sketch first, then build.
 (2) Adventure phase 2: the story while away,
 type fit and provisions. (3) Phase 3: treasures, the 24 gym badges (generator script and attribution
 first) and new destinations. (4) The jukebox with the briefs and unlocks below, then music in Rhythm
